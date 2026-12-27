@@ -139,3 +139,25 @@ An agent must not assume another agent's hidden context. All necessary state sho
 ## Current implementation boundary
 
 The repository currently provides a native Blender operation API, scene and node-graph introspection, an operation discovery/preflight contract, a deterministic task executor with acceptance checks, headless render/export workflows, and a separately tested remote-desktop container setup. The shared JSON bridge and deterministic task executor are implemented, but the complete autonomous planning runtime, multi-agent authentication/permissions, persistent hosted desktop deployment, secure asset sandbox, and closed-loop visual feedback service remain future implementation work.
+
+## Node graph editing contract
+
+AI agents can edit real Blender node trees through the `node_graph_edit` scene operation. The owner is explicit: `MATERIAL`, `WORLD`, `COMPOSITOR`, or `GEOMETRY_NODES`. Geometry Nodes targets use `Object/Modifier` and must refer to an existing Geometry Nodes modifier. Supported actions are `add_node`, `set_input`, `link`, and `remove_node`. Socket names or identifiers are resolved against the live tree, and incompatible socket types are rejected. Removing a node is destructive and requires the task envelope's `approved_effects: ["destructive"]`.
+
+Example material graph edit:
+
+```json
+{
+  "op": "node_graph_edit",
+  "owner_kind": "MATERIAL",
+  "owner_name": "Paint",
+  "operations": [
+    {"action": "add_node", "node_type": "ShaderNodeMath", "node_name": "AI Multiply"},
+    {"action": "set_input", "node_name": "AI Multiply", "socket": "Value", "value": 2.0},
+    {"action": "link", "from_node": "AI Multiply", "from_socket": "Value",
+     "to_node": "Principled BSDF", "to_socket": "Metallic"}
+  ]
+}
+```
+
+Node creation and linking use Blender's native node API. The operation validates node namespaces, socket existence, numeric finiteness, and socket compatibility. Agents should inspect the graph again after editing and render a preview to validate visual behavior.

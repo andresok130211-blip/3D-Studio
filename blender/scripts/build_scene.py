@@ -10,7 +10,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from model_factory import build_model
-from scene_api import apply_operations
+from ai_task_runner import run_ai_task
 from scene_introspection import build_scene_report
 from node_graph_introspection import build_node_graph_report
 
@@ -179,7 +179,12 @@ def build_native_scene(operations_json, quality):
         operation_spec = json.loads(operations_json or "{}")
     except json.JSONDecodeError as exc:
         raise RuntimeError("Invalid operations JSON: " + str(exc))
-    operation_results = apply_operations(operation_spec)
+    task_result = run_ai_task({
+        "task_id": "native-scene-build",
+        "operations": operation_spec,
+        "acceptance": operation_spec.get("acceptance", {}),
+    })
+    operation_results = task_result["execution"]["results"]
 
     geometry = [obj for obj in scene.objects if obj.type in {"MESH", "CURVE", "FONT"}]
     if not geometry:
@@ -403,6 +408,7 @@ def export_all(scene, out_dir, name, prompt, model_kind, style, quality):
         "model_statistics": stats,
         "ai_scene_report": ai_scene_report,
         "ai_node_graph_report": build_node_graph_report(),
+        "ai_task_result": json.loads(scene.get("ai_task_result_json", "{}")),
         "files": {os.path.basename(path): os.path.getsize(path) for path in required},
         "note": "Native mode applies explicit editable Blender bpy operations to the standard Blender startup scene. Template mode uses deterministic procedural geometry."
     }

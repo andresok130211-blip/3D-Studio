@@ -5,6 +5,7 @@ not a catalogue of prebuilt models: it applies editable scene operations.
 """
 import math
 import bpy
+import bmesh
 from mathutils import Vector
 
 MAX_OPERATIONS = 250
@@ -86,6 +87,97 @@ def _add_primitive(op):
     obj.name = str(op.get("name", kind.title()))[:80]
     obj.scale = scale
     return obj
+
+
+def _mesh_edit(op):
+    """Apply one explicit topology edit to a mesh using Blender's native BMesh API."""
+    obj = _object(op.get("object"))
+    if obj.type != "MESH":
+        raise ValueError("Topology editing requires a mesh object")
+    action = str(op.get("action", "")).lower()
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    try:
+        if action == "bevel_edges":
+            indices = op.get("indices", [])
+            if not isinstance(indices, list) or not indices:
+                raise ValueError("bevel_edges requires edge indices")
+            edges = []
+            for index in indices:
+                index = int(index)
+                if index < 0 or index >= len(bm.edges):
+                    raise ValueError("Edge index out of range: " + str(index))
+                edges.append(bm.edges[index])
+            offset = float(op.get("amount", 0.1))
+            segments = max(1, min(12, int(op.get("segments", 2))))
+            if not math.isfinite(offset) or offset <= 0:
+                raise ValueError("Bevel amount must be a positive finite number")
+            result = bmesh.ops.bevel(bm, geom=edges, offset=offset, segments=segments,
+                                     profile=max(0.01, min(0.99, float(op.get("profile", 0.5)))),
+                                     affect="EDGES")
+            changed = len(result.get("faces", []))
+        elif action == "inset_faces":
+            indices = op.get("indices", [])
+            if not isinstance(indices, list) or not indices:
+                raise ValueError("inset_faces requires face indices")
+            faces = []
+            for index in indices:
+                index = int(index)
+                if index < 0 or index >= len(bm.faces):
+                    raise ValueError("Face index out of range: " + str(index))
+                faces.append(bm.faces[index])
+            thickness = float(op.get("amount", 0.1))
+            if not math.isfinite(thickness) or thickness < 0:
+                raise ValueError("Inset amount must be finite and non-negative")
+            result = bmesh.ops.inset_region(
+                bm, faces=faces, thickness=thickness,
+                depth=float(op.get("depth", 0.0)),
+                use_even_offset=bool(op.get("use_even_offset", True)),
+            )
+            changed = len(result.get("faces", []))
+        elif action == "extrude_faces":
+            indices = op.get("indices", [])
+            if not isinstance(indices, list) or not indices:
+                raise ValueError("extrude_faces requires face indices")
+            faces = []
+            for index in indices:
+                index = int(index)
+                if index < 0 or index >= len(bm.faces):
+                    raise ValueError("Face index out of range: " + str(index))
+                faces.append(bm.faces[index])
+            result = bmesh.ops.extrude_face_region(bm, geom=faces)
+            new_verts = [element for element in result.get("geom", []) if isinstance(element, bmesh.types.BMVert)]
+            offset = Vector(_vec(op.get("offset"), (0, 0, 1)))
+            if not all(math.isfinite(value) for value in offset):
+                raise ValueError("Extrusion offset must be finite")
+            if new_verts:
+                bmesh.ops.translate(bm, verts=new_verts, vec=offset)
+            changed = len(new_verts)
+        elif action == "dissolve_vertices":
+            indices = op.get("indices", [])
+            if not isinstance(indices, list) or not indices:
+                raise ValueError("dissolve_vertices requires vertex indices")
+            verts = []
+            for index in indices:
+                index = int(index)
+                if index < 0 or index >= len(bm.verts):
+                    raise ValueError("Vertex index out of range: " + str(index))
+                verts.append(bm.verts[index])
+            result = bmesh.ops.dissolve_verts(bm, verts=verts, use_face_split=bool(op.get("use_face_split", False)))
+            changed = len(verts)
+        else:
+            raise ValueError("Unsupported mesh edit action: " + action)
+        bm.normal_update()
+        bm.to_mesh(obj.data)
+        obj.data.update()
+        return {"action": action, "changed_elements": changed,
+                "vertices": len(obj.data.vertices), "edges": len(obj.data.edges),
+                "faces": len(obj.data.polygons)}
+    finally:
+        bm.free()
 
 
 def _apply_modifier(op):
@@ -178,6 +270,10 @@ def apply_operations(spec):
                 obj.data.vertices[index].co = _vec(change.get("co"), obj.data.vertices[index].co)
             obj.data.update()
             results.append({"op": action, "object": obj.name, "vertices_changed": len(changes)})
+
+        elif action == "mesh_edit":
+            report = _mesh_edit(op)
+            results.append({"op": action, "object": op.get("object"), **report})
 
         elif action == "add_curve":
             points = op.get("points", [])

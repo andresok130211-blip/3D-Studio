@@ -127,10 +127,13 @@ def build_starter_scene(prompt, style, quality):
     scene["camera_distance"] = camera_distance
     scene.camera = camera
 
-    add_area_light("Key | large softbox", (1.5, -4.0, 6.0), 1700, 5.0, (0.78, 0.88, 1.0))
-    add_area_light("Fill | cool", (-4.0, -1.0, 2.8), 1100, 4.0, (0.45, 0.65, 1.0))
-    add_area_light("Rim | warm", (2.5, 3.0, 4.5), 2100, 3.0, (1.0, 0.55, 0.3))
-    add_area_light("Top | broad reflection", (-1.0, 2.0, 6.5), 900, 4.5, (0.8, 0.9, 1.0))
+    # Scale the studio rig with the generated object so large assets remain lit evenly.
+    light_scale = max(maximum_dimension / 4.0, 0.7)
+    light_power = light_scale * light_scale
+    add_area_light("Key | large softbox", center + Vector((1.5, -4.0, 6.0)) * light_scale, 1700 * light_power, 5.0 * light_scale, (0.78, 0.88, 1.0), center)
+    add_area_light("Fill | cool", center + Vector((-4.0, -1.0, 2.8)) * light_scale, 1100 * light_power, 4.0 * light_scale, (0.45, 0.65, 1.0), center)
+    add_area_light("Rim | warm", center + Vector((2.5, 3.0, 4.5)) * light_scale, 2100 * light_power, 3.0 * light_scale, (1.0, 0.55, 0.3), center)
+    add_area_light("Top | broad reflection", center + Vector((-1.0, 2.0, 6.5)) * light_scale, 900 * light_power, 4.5 * light_scale, (0.8, 0.9, 1.0), center)
 
     scene.render.engine = "BLENDER_EEVEE_NEXT" if bpy.app.version >= (4, 2, 0) else "BLENDER_EEVEE"
     scene.render.resolution_x = 1920

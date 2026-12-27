@@ -55,6 +55,29 @@ def main():
     assert repaired[0]["faces"] == len(cube.data.polygons), repaired
     assert len(cube.data.polygons) > 0
 
+    # Subdivide selected mesh edges with Blender's native BMesh operator.
+    bpy.ops.mesh.primitive_cube_add(size=2, location=(8, 0, 0))
+    subdivide_cube = bpy.context.object
+    subdivide_cube.name = "Subdivide Test"
+    initial_vertices = len(subdivide_cube.data.vertices)
+    subdivide = apply_operations({"operations": [{
+        "op": "mesh_edit", "object": subdivide_cube.name,
+        "action": "subdivide_edges", "indices": list(range(len(subdivide_cube.data.edges))),
+        "cuts": 1, "use_only_quads": True,
+    }]})
+    assert len(subdivide_cube.data.vertices) > initial_vertices, subdivide
+
+    # Dissolve one internal edge between two faces.
+    bpy.ops.mesh.primitive_cube_add(size=2, location=(12, 0, 0))
+    dissolve_cube = bpy.context.object
+    dissolve_cube.name = "Dissolve Edge Test"
+    initial_edges = len(dissolve_cube.data.edges)
+    dissolved = apply_operations({"operations": [{
+        "op": "mesh_edit", "object": dissolve_cube.name,
+        "action": "dissolve_edges", "indices": [0],
+    }]})
+    assert len(dissolve_cube.data.edges) < initial_edges, dissolved
+
     migration = apply_operations({"operations": [{"op": "assign_ai_ids"}]})
     assigned_id = loops.get("_ai_object_id")
     assert migration[0]["assigned"] >= 2, migration

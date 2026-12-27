@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from operation_catalog import get_operation_catalog
 from scene_introspection import build_scene_report
 from node_graph_introspection import build_node_graph_report
+from mesh_geometry_inspection import build_mesh_geometry_report
 from ai_task_runner import run_ai_task
 
 
@@ -42,8 +43,13 @@ def execute_task_file(task_file):
 def _arguments():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(description="JSON bridge for AI agents operating Blender")
-    parser.add_argument("command", choices=("inspect", "catalog", "run"))
+    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry"))
     parser.add_argument("--task-file", default="ai_task.json")
+    parser.add_argument("--object", default="", help="Object name or _ai_object_id for geometry inspection")
+    parser.add_argument("--max-elements", type=int, default=2000)
+    parser.add_argument("--vertex-start", type=int, default=0)
+    parser.add_argument("--edge-start", type=int, default=0)
+    parser.add_argument("--face-start", type=int, default=0)
     parser.add_argument("--output-file", default="")
     return parser.parse_args(argv)
 
@@ -59,6 +65,14 @@ def main():
                 "kind": "blender_ai_operation_catalog",
                 "operation_catalog": get_operation_catalog(),
             }
+        elif args.command == "geometry":
+            if not args.object:
+                raise ValueError("geometry command requires --object")
+            response = build_mesh_geometry_report(
+                args.object, max_elements=args.max_elements,
+                vertex_start=args.vertex_start, edge_start=args.edge_start,
+                face_start=args.face_start,
+            )
         else:
             response = execute_task_file(args.task_file)
         response = {"status": "success", "data": response}

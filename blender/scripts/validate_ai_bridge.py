@@ -5,6 +5,7 @@ import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ai_bridge import build_inspection_payload
+from mesh_geometry_inspection import build_mesh_geometry_report
 
 
 def main():
@@ -15,7 +16,13 @@ def main():
     assert payload["scene"]["scene"]["object_count"] == 1
     assert payload["operation_catalog"]["kind"] == "blender_operation_catalog"
     assert payload["node_graphs"]["report_kind"] == "blender_node_graph_inventory"
-    print("AI BRIDGE INSPECTION VALIDATION PASSED")
+    geometry = build_mesh_geometry_report("Cube", max_elements=3)
+    assert geometry["kind"] == "blender_mesh_geometry"
+    assert geometry["counts"] == {"vertices": 8, "edges": 12, "faces": 6}
+    assert len(geometry["vertices"]) == 3 and geometry["ranges"]["vertices"]["truncated"]
+    by_id = build_mesh_geometry_report(geometry["object"]["ai_object_id"], max_elements=2)
+    assert len(by_id["edges"]) == 2
+    print("AI BRIDGE SCENE AND MESH INSPECTION VALIDATION PASSED")
 
 
 if __name__ == "__main__":

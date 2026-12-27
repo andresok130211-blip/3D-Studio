@@ -175,3 +175,14 @@ These are native editable mesh operations implemented through BMesh, not pre-ren
 ### Geometry Nodes initialization
 
 When the AI bridge first targets an existing Geometry Nodes modifier that has no node group, the adapter creates a GeometryNodeTree with matching Geometry input and output sockets plus a pass-through Group Input to Group Output link. Agents can then insert and connect actual Geometry Nodes, keeping the modifier executable while the graph is being built. Existing node groups are not reset.
+## AI mesh topology inspection
+
+Agents can request editable base-mesh topology without placing every mesh into the general scene snapshot:
+
+```bash
+blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- geometry --object "Object Name" --max-elements 2000
+```
+
+The response contains bounded, paged vertex coordinates, edge-to-vertex indices, face vertex lists, local face normals, material indices, and the object's world matrix. Use --vertex-start, --edge-start, and --face-start to page each table independently. Coordinates and plane cuts use object-local space. Topology indices are snapshot-specific and must be refreshed after any topology-changing operation.
+
+The geometry command reads the base mesh datablock and does not apply modifiers or alter the scene. The maximum page size is 10,000 elements per topology table.

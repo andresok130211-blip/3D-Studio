@@ -194,8 +194,57 @@ def _mesh_edit(op):
                 if index < 0 or index >= len(bm.edges):
                     raise ValueError("Edge index out of range: " + str(index))
                 edges.append(bm.edges[index])
-            result = bmesh.ops.bridge_loops(bm, edges=edges)
+            use_pairs = bool(op.get("use_pairs", False))
+            use_cyclic = bool(op.get("use_cyclic", True))
+            use_merge = bool(op.get("use_merge", False))
+            merge_factor = float(op.get("merge_factor", 0.0))
+            twist_offset = int(op.get("twist_offset", 0))
+            if not math.isfinite(merge_factor) or not 0.0 <= merge_factor <= 1.0:
+                raise ValueError("Bridge merge_factor must be between 0 and 1")
+            if not -1000 <= twist_offset <= 1000:
+                raise ValueError("Bridge twist_offset is outside the supported range")
+            result = bmesh.ops.bridge_loops(
+                bm, edges=edges, use_pairs=use_pairs, use_cyclic=use_cyclic,
+                use_merge=use_merge, merge_factor=merge_factor,
+                twist_offset=twist_offset,
+            )
             changed = len(result.get("faces", []))
+        elif action == "subdivide_edges":
+            indices = op.get("indices", [])
+            if not isinstance(indices, list) or not indices:
+                raise ValueError("subdivide_edges requires edge indices")
+            edges = []
+            for index in indices:
+                index = int(index)
+                if index < 0 or index >= len(bm.edges):
+                    raise ValueError("Edge index out of range: " + str(index))
+                edges.append(bm.edges[index])
+            cuts = int(op.get("cuts", 1))
+            if cuts < 1 or cuts > 100:
+                raise ValueError("subdivide_edges cuts must be between 1 and 100")
+            result = bmesh.ops.subdivide_edges(
+                bm, edges=edges, cuts=cuts,
+                use_only_quads=bool(op.get("use_only_quads", False)),
+                use_grid_fill=bool(op.get("use_grid_fill", False)),
+                use_single_edge=bool(op.get("use_single_edge", False)),
+            )
+            changed = len(result.get("geom_inner", []))
+        elif action == "dissolve_edges":
+            indices = op.get("indices", [])
+            if not isinstance(indices, list) or not indices:
+                raise ValueError("dissolve_edges requires edge indices")
+            edges = []
+            for index in indices:
+                index = int(index)
+                if index < 0 or index >= len(bm.edges):
+                    raise ValueError("Edge index out of range: " + str(index))
+                edges.append(bm.edges[index])
+            result = bmesh.ops.dissolve_edges(
+                bm, edges=edges,
+                use_verts=bool(op.get("use_verts", False)),
+                use_face_split=bool(op.get("use_face_split", False)),
+            )
+            changed = len(result.get("region", [])) or len(edges)
         elif action == "bisect_plane":
             plane_co = Vector(_vec(op.get("plane_co"), (0, 0, 0)))
             plane_no = Vector(_vec(op.get("plane_no"), (0, 0, 1)))

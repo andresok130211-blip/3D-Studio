@@ -99,19 +99,19 @@ from scene_introspection import build_scene_report
 snapshot = build_scene_report()
 ```
 
-The report is JSON-serializable and includes scene settings, object transforms and bounds, collections, materials, modifiers, animation flags, mesh topology counts, UV layers, cameras, lights, and diagnostics.
+The report is JSON-serializable and includes scene settings, persistent `_ai_object_id` UUIDs (when assigned), object transforms and bounds, collections, materials, modifiers, animation flags, mesh topology counts, UV layers, cameras, lights, and diagnostics. Newly created, duplicated, and imported objects created through `scene_api` receive IDs automatically. Legacy objects without IDs are reported as `MISSING_AI_OBJECT_ID`; the read-only inspector does not silently mutate them. Agents should use IDs rather than names for long-lived references.
 
 ## Shared JSON bridge
 
 Any AI agent with access to a Blender process can use `blender/scripts/ai_bridge.py` as a common adapter:
 
 ```bash
-blender --background project.blend --python blender/scripts/ai_bridge.py -- inspect
-blender --background project.blend --python blender/scripts/ai_bridge.py -- catalog
-blender --background project.blend --python blender/scripts/ai_bridge.py -- run --task-file ai_task.json
+blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- inspect
+blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- catalog
+blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- run --task-file ai_task.json
 ```
 
-The `inspect` command returns one JSON envelope containing the scene snapshot, node graph inventory, and operation catalog. The `catalog` command returns the discoverable command contract. The `run` command executes a task file and returns a structured success or error response. An optional `--output-file` writes the same response to disk. The bridge deliberately does not open a network port; a future hosted agent gateway can call this adapter inside the persistent Blender worker.
+Use Blender’s `--quiet` flag to reduce startup output when consuming stdout as JSON. For robust integrations, prefer `--output-file response.json` and parse that file rather than relying on process stdout. The `inspect` command returns one JSON envelope containing the scene snapshot, node graph inventory, and operation catalog. The `catalog` command returns the discoverable command contract. The `run` command executes a task file and returns a structured success or error response. An optional `--output-file` writes the same response to disk. The bridge deliberately does not open a network port; a future hosted agent gateway can call this adapter inside the persistent Blender worker.
 
 ## Multi-agent interoperability
 

@@ -8,6 +8,7 @@
   "properties": {
     "schema_version": {"const": "1.0"},
     "task_id": {"type": "string", "minLength": 1, "maxLength": 100},
+    "approved_effects": {"type": "array", "uniqueItems": true, "items": {"enum": ["destructive", "external_io"]}},
     "operations": {
       "type": "object",
       "required": ["operations"],
@@ -33,6 +34,12 @@
         "min_object_count": {"type": "integer", "minimum": 0},
         "min_mesh_count": {"type": "integer", "minimum": 0},
         "minimum_faces": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+        "minimum_vertices": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+        "minimum_material_slots": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+        "maximum_non_manifold_edges": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+        "require_uvs": {"type": "array", "items": {"type": "string"}},
+        "min_light_count": {"type": "integer", "minimum": 0},
+        "render_engine": {"type": "string"},
         "forbid_diagnostics": {"type": "array", "items": {"type": "string"}},
         "require_camera": {"type": "boolean"},
         "require_light": {"type": "boolean"}

@@ -31,7 +31,7 @@ jobs:
 
       - name: Compile Python scripts
         run: |
-          python3 -m py_compile blender/scripts/model_factory.py blender/scripts/scene_api.py blender/scripts/build_scene.py blender/scripts/validate_templates.py blender/scripts/validate_native_api.py blender/scripts/scene_introspection.py blender/scripts/validate_scene_introspection.py blender/scripts/operation_catalog.py blender/scripts/validate_operation_catalog.py
+          python3 -m py_compile blender/scripts/model_factory.py blender/scripts/scene_api.py blender/scripts/build_scene.py blender/scripts/validate_templates.py blender/scripts/validate_native_api.py blender/scripts/scene_introspection.py blender/scripts/validate_scene_introspection.py blender/scripts/operation_catalog.py blender/scripts/validate_operation_catalog.py blender/scripts/node_graph_introspection.py blender/scripts/validate_node_graph_introspection.py
 
       - name: Validate native Blender editing operations
         run: |
@@ -41,6 +41,10 @@ jobs:
       - name: Validate AI operation discovery contract
         run: |
           python3 blender/scripts/validate_operation_catalog.py
+
+      - name: Validate AI-readable node graph inspection
+        run: |
+          blender --background --factory-startup --python-exit-code 1 --python blender/scripts/validate_node_graph_introspection.py
 
       - name: Validate AI-readable Blender scene inspection
         run: |

@@ -9,6 +9,20 @@ from model_factory import BUILDERS, build_model
 
 
 STYLES = ("realistic", "colorful", "minimal", "industrial")
+PROMPTS = {
+    "aircraft": "passenger airplane",
+    "building": "airport terminal building",
+    "car": "modern car",
+    "ship": "passenger ship",
+    "tree": "pine tree",
+    "drone": "quadcopter drone",
+    "furniture": "modern chair",
+    "robot": "friendly robot",
+    "train": "passenger train",
+    "rocket": "space rocket",
+    "wind_turbine": "wind turbine",
+    "product": "smartphone device",
+}
 
 
 def clear_scene():
@@ -21,7 +35,7 @@ def validate():
     for style in STYLES:
         for expected_kind in BUILDERS:
             clear_scene()
-            actual_kind, _materials = build_model(expected_kind, style)
+            actual_kind, _materials = build_model(PROMPTS[expected_kind], style)
             if actual_kind != expected_kind:
                 raise RuntimeError(
                     "Prompt classifier mismatch: expected %s, got %s"

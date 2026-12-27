@@ -1,6 +1,6 @@
 # Cloud 3D Studio
 
-A phone-first, GitHub Actions-powered Blender pipeline. No desktop computer is required for normal use: edit the scene script in ChatGPT, commit it here, then run the workflow from GitHub.
+A phone-first, GitHub Actions-powered Blender automation workspace. Blender itself runs in the cloud; ChatGPT can apply native Blender Python operations, save editable .blend projects and export interchange formats. No desktop computer is required for this cloud workflow.
 
 ## Pipeline
 
@@ -16,6 +16,39 @@ A phone-first, GitHub Actions-powered Blender pipeline. No desktop computer is r
 2. Keep the default output name or enter another simple name.
 3. Start the workflow.
 4. Open the completed run and download the **3d-studio-output** artifact.
+
+## Use Blender as Blender — native editing mode
+
+Template mode is only an optional fast-start feature. The project also has a **native Blender mode**: it starts from Blender's own editable startup scene and executes explicit operations through Blender's Python API (`bpy`). It is not limited to a fixed model catalogue.
+
+Choose **Actions → Cloud 3D Studio → Run workflow → Project mode: native**. The optional `operations_json` field accepts a list of scene-editing commands. Supported operations currently include:
+
+- Create and transform mesh primitives; duplicate, delete and join objects.
+- Add, configure and apply Bevel, Subdivision, Solidify, Mirror, Array, Weighted Normal, Decimate and Smooth modifiers.
+- Create and assign physically based materials; add 3D text.
+- Create collections and move objects between collections; change object origins.
+- Import GLB/glTF, FBX, OBJ and STL files already present in the checked-out project.
+- Create cameras and lights; set render engine, resolution, samples and measurement units.
+- Create UV maps, smooth shading and object animation keyframes.
+
+Example `operations_json`:
+
+```json
+{
+  "operations": [
+    {"op": "clear_scene"},
+    {"op": "add_primitive", "primitive": "CUBE", "name": "Building Core", "location": [0, 0, 1], "scale": [3, 2, 2]},
+    {"op": "add_modifier", "object": "Building Core", "modifier": "BEVEL", "name": "Rounded Edges", "settings": {"width": 0.08, "segments": 3}},
+    {"op": "set_material", "object": "Building Core", "name": "Facade", "color": [0.22, 0.34, 0.48, 1], "metallic": 0.25, "roughness": 0.32},
+    {"op": "keyframe", "object": "Building Core", "frame": 1, "location": [0, 0, 1]},
+    {"op": "keyframe", "object": "Building Core", "frame": 48, "rotation_deg": [0, 0, 360]}
+  ]
+}
+```
+
+The output remains a native editable `.blend` file; GLB, glTF, FBX, OBJ and STL are additional exports. The command interface is deliberately bounded and validates operation names and settings before applying them.
+
+**Important distinction:** GitHub Actions currently runs Blender headlessly in the cloud. This gives ChatGPT a way to edit real Blender scenes and return native project files, but it is not yet a live interactive Blender window in the Android browser. Sculpting, Grease Pencil drawing, the compositor and the Video Sequence Editor remain Blender-native capabilities that are not yet exposed as remote interactive controls here. The aim is to build a proper remote Blender workspace, not to claim that a list of templates replaces Blender's full interface.
 
 ## Generate a model from a text prompt
 

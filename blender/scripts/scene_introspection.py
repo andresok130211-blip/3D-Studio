@@ -52,6 +52,8 @@ def _mesh_stats(obj):
 
 def _object_report(obj):
     item = {
+        "id": obj.get("_ai_object_id"),
+        "id_source": "persistent_uuid" if obj.get("_ai_object_id") else "unassigned_legacy_object",
         "name": obj.name,
         "type": obj.type,
         "parent": obj.parent.name if obj.parent else None,
@@ -107,6 +109,11 @@ def build_scene_report(max_objects=MAX_REPORTED_OBJECTS):
                             "message": "Scene contains no lights.",
                             "suggested_action": "Add suitable lighting before rendering."})
     for obj in objects:
+        if not obj.get("_ai_object_id"):
+            diagnostics.append({"severity": "info", "code": "MISSING_AI_OBJECT_ID",
+                                "object": obj.name,
+                                "message": "Legacy object has no persistent AI identifier.",
+                                "suggested_action": "Use an explicit identity migration before relying on cross-session references."})
         if obj.type == "MESH":
             stats = _mesh_stats(obj)
             if stats["faces"] == 0:

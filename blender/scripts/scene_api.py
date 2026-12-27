@@ -184,6 +184,64 @@ def _mesh_edit(op):
                 verts.append(bm.verts[index])
             result = bmesh.ops.dissolve_verts(bm, verts=verts, use_face_split=bool(op.get("use_face_split", False)))
             changed = len(verts)
+        elif action == "bridge_edge_loops":
+            indices = op.get("indices", [])
+            if not isinstance(indices, list) or len(indices) < 4:
+                raise ValueError("bridge_edge_loops requires edge indices from two or more boundary loops")
+            edges = []
+            for index in indices:
+                index = int(index)
+                if index < 0 or index >= len(bm.edges):
+                    raise ValueError("Edge index out of range: " + str(index))
+                edges.append(bm.edges[index])
+            result = bmesh.ops.bridge_loops(bm, edges=edges)
+            changed = len(result.get("faces", []))
+        elif action == "bisect_plane":
+            plane_co = Vector(_vec(op.get("plane_co"), (0, 0, 0)))
+            plane_no = Vector(_vec(op.get("plane_no"), (0, 0, 1)))
+            if plane_no.length <= 1e-8:
+                raise ValueError("Bisect plane normal must be non-zero")
+            distance = float(op.get("distance", 1e-5))
+            if not math.isfinite(distance) or distance < 0:
+                raise ValueError("Bisect distance must be finite and non-negative")
+            geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+            result = bmesh.ops.bisect_plane(
+                bm, geom=geom, dist=distance, plane_co=plane_co,
+                plane_no=plane_no.normalized(),
+                clear_inner=bool(op.get("clear_inner", False)),
+                clear_outer=bool(op.get("clear_outer", False)),
+            )
+            changed = len(result.get("geom_cut", []))
+        elif action == "recalc_normals":
+            indices = op.get("indices")
+            if indices is None:
+                faces = list(bm.faces)
+            else:
+                if not isinstance(indices, list) or not indices:
+                    raise ValueError("recalc_normals indices must be a non-empty face index list")
+                faces = []
+                for index in indices:
+                    index = int(index)
+                    if index < 0 or index >= len(bm.faces):
+                        raise ValueError("Face index out of range: " + str(index))
+                    faces.append(bm.faces[index])
+            result = bmesh.ops.recalc_face_normals(bm, faces=faces)
+            changed = len(result.get("faces", [])) or len(faces)
+        elif action == "flip_normals":
+            indices = op.get("indices")
+            if indices is None:
+                faces = list(bm.faces)
+            else:
+                if not isinstance(indices, list) or not indices:
+                    raise ValueError("flip_normals indices must be a non-empty face index list")
+                faces = []
+                for index in indices:
+                    index = int(index)
+                    if index < 0 or index >= len(bm.faces):
+                        raise ValueError("Face index out of range: " + str(index))
+                    faces.append(bm.faces[index])
+            result = bmesh.ops.reverse_faces(bm, faces=faces)
+            changed = len(result.get("faces", [])) or len(faces)
         else:
             raise ValueError("Unsupported mesh edit action: " + action)
         bm.normal_update()
@@ -236,6 +294,15 @@ def apply_operations(spec):
         if not isinstance(op, dict):
             raise ValueError("Operation %d must be an object" % index)
         action = str(op.get("op", "")).lower()
+
+        if action == "assign_ai_ids":
+            assigned = 0
+            for legacy_obj in bpy.data.objects:
+                if not legacy_obj.get("_ai_object_id"):
+                    _ensure_ai_object_id(legacy_obj)
+                    assigned += 1
+            results.append({"op": action, "assigned": assigned,
+                            "total_objects": len(bpy.data.objects)})
 
         if action == "clear_scene":
             bpy.ops.object.select_all(action="SELECT")

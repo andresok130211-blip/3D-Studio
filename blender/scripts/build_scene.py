@@ -292,6 +292,8 @@ def export_all(scene, out_dir, name, prompt, model_kind, style, quality):
         "project": name,
         "prompt": prompt,
         "model_type": model_kind,
+        "project_kind": "environment_scene" if model_kind.endswith("_scene") else "single_asset",
+        "hierarchy_root": "Scene Root | " + model_kind,
         "style": style,
         "quality": quality,
         "created_utc": datetime.now(timezone.utc).isoformat(),

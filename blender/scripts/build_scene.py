@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from model_factory import build_model
 from scene_api import apply_operations
 from scene_introspection import build_scene_report
+from node_graph_introspection import build_node_graph_report
 
 
 def arguments():
@@ -401,6 +402,7 @@ def export_all(scene, out_dir, name, prompt, model_kind, style, quality):
         },
         "model_statistics": stats,
         "ai_scene_report": ai_scene_report,
+        "ai_node_graph_report": build_node_graph_report(),
         "files": {os.path.basename(path): os.path.getsize(path) for path in required},
         "note": "Native mode applies explicit editable Blender bpy operations to the standard Blender startup scene. Template mode uses deterministic procedural geometry."
     }

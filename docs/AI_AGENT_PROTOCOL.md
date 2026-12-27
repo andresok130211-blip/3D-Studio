@@ -21,7 +21,7 @@ The protocol is designed to be usable by ChatGPT and by other agents that can ex
 
 ## Structured task envelope
 
-Agents should submit a JSON task that follows `schemas/ai-task.schema.json`. A complete example is in `examples/ai-task-product-block.json`. The task includes a version, task ID, ordered native Blender operations, and optional measurable acceptance criteria. The runtime validates operation names and required arguments before changing the scene, executes the operations, then evaluates the acceptance criteria against a fresh Blender scene snapshot. A task is only marked `verified` when those checks pass.
+Agents should submit a JSON task that follows `blender/schemas/ai_task.schema.json`. A complete example is in `examples/ai_task.example.json`. The task includes a version, task ID, ordered native Blender operations, optional effect-level approvals for destructive edits or external imports, and measurable acceptance criteria. The runtime validates operation names and required arguments before changing the scene, executes the operations, then evaluates the acceptance criteria against a fresh Blender scene snapshot. A task is only marked `verified` when those checks pass.
 
 The runtime is deterministic execution and verification infrastructure; it does not itself contain or impersonate an LLM. ChatGPT or another agent is responsible for interpreting the user's request and planning the JSON task.
 

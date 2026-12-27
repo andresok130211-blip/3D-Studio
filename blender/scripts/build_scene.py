@@ -105,20 +105,62 @@ def build_starter_scene():
     return scene
 
 
+def run_export(operator, filepath, **kwargs):
+    """Run an exporter and fail with a readable message if its operator is unavailable."""
+    if not operator.poll():
+        raise RuntimeError("Exporter is unavailable in this Blender build: " + str(operator))
+    result = operator(filepath=filepath, **kwargs)
+    if "FINISHED" not in result:
+        raise RuntimeError("Export did not finish: " + str(operator))
+    if not os.path.isfile(filepath) or os.path.getsize(filepath) == 0:
+        raise RuntimeError("Exporter created no file: " + filepath)
+
+
+def export_obj(filepath):
+    # Blender 4.x uses wm.obj_export; older builds may expose the legacy add-on.
+    if hasattr(bpy.ops.wm, "obj_export"):
+        run_export(bpy.ops.wm.obj_export, filepath, export_selected_objects=False)
+    elif hasattr(bpy.ops.export_scene, "obj"):
+        run_export(bpy.ops.export_scene.obj, filepath, use_selection=False)
+    else:
+        raise RuntimeError("No OBJ exporter is available")
+
+
+def export_stl(filepath):
+    # Prefer the built-in operator, then enable the legacy STL add-on if present.
+    if hasattr(bpy.ops.wm, "stl_export"):
+        run_export(bpy.ops.wm.stl_export, filepath, export_selected_objects=False)
+    else:
+        try:
+            bpy.ops.preferences.addon_enable(module="io_mesh_stl")
+        except Exception:
+            pass
+        if hasattr(bpy.ops.export_mesh, "stl"):
+            run_export(bpy.ops.export_mesh.stl, filepath, use_selection=False)
+        else:
+            raise RuntimeError("No STL exporter is available in this Blender build")
+
+
 def export_all(scene, out_dir, name):
     os.makedirs(out_dir, exist_ok=True)
     base = os.path.join(out_dir, name)
 
+    # Save the editable source before interchange exports.
     bpy.ops.wm.save_as_mainfile(filepath=base + ".blend")
 
-    bpy.ops.export_scene.gltf(filepath=base + ".glb", export_format="GLB")
-    bpy.ops.export_scene.gltf(filepath=base + ".gltf", export_format="GLTF_SEPARATE")
-    bpy.ops.export_scene.fbx(filepath=base + ".fbx", use_selection=False, path_mode="COPY")
-    bpy.ops.wm.obj_export(filepath=base + ".obj", export_selected_objects=False)
-    bpy.ops.wm.stl_export(filepath=base + ".stl", export_selected_objects=False)
+    run_export(bpy.ops.export_scene.gltf, base + ".glb", export_format="GLB")
+    run_export(bpy.ops.export_scene.gltf, base + ".gltf", export_format="GLTF_SEPARATE")
+    run_export(bpy.ops.export_scene.fbx, base + ".fbx", use_selection=False, path_mode="COPY")
+    export_obj(base + ".obj")
+    export_stl(base + ".stl")
 
     scene.render.filepath = base + "_preview.png"
     bpy.ops.render.render(write_still=True)
+
+    required = [base + ext for ext in (".blend", ".glb", ".gltf", ".fbx", ".obj", ".stl", "_preview.png")]
+    missing = [path for path in required if not os.path.isfile(path) or os.path.getsize(path) == 0]
+    if missing:
+        raise RuntimeError("Export validation failed; missing or empty files: " + ", ".join(missing))
 
     metadata = {
         "project": name,
@@ -127,7 +169,11 @@ def export_all(scene, out_dir, name):
         "formats": ["blend", "glb", "gltf", "fbx", "obj", "stl", "png"],
         "render_engine": scene.render.engine,
         "resolution": [scene.render.resolution_x, scene.render.resolution_y],
-        "note": "Starter scene. Replace blender/scripts/build_scene.py to create a custom model or environment."
+        "files": {
+            os.path.basename(path): os.path.getsize(path)
+            for path in required
+        },
+        "note": "Editable starter scene. Replace blender/scripts/build_scene.py to create a custom model or environment."
     }
     with open(base + "_metadata.json", "w", encoding="utf-8") as handle:
         json.dump(metadata, handle, indent=2)

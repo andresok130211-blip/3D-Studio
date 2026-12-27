@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "task_id": "create-a-simple-product-block",
+  "operations": {
+    "operations": [
+      {"op": "clear_scene"},
+      {"op": "add_primitive", "primitive": "CUBE", "name": "Product Body", "location": [0, 0, 0]},
+      {"op": "mesh_edit", "object": "Product Body", "action": "bevel_edges", "indices": [0, 1, 2, 3], "amount": 0.08, "segments": 3},
+      {"op": "set_material", "object": "Product Body", "name": "Anodized Blue", "color": [0.08, 0.22, 0.48, 1], "metallic": 0.72, "roughness": 0.24}
+    ]
+  },
+  "acceptance": {
+    "required_objects": ["Product Body"],
+    "object_types": {"Product Body": "MESH"},
+    "minimum_faces": {"Product Body": 6},
+    "min_mesh_count": 1,
+    "require_camera": false,
+    "require_light": false
+  }
+}

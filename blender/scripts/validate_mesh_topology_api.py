@@ -41,7 +41,7 @@ def main():
     before_vertices = len(cube.data.vertices)
     bisect = apply_operations({"operations": [{
         "op": "mesh_edit", "object": cube.name, "action": "bisect_plane",
-        "plane_co": [4, 0, 0], "plane_no": [0, 0, 1],
+        "plane_co": [0, 0, 0], "plane_no": [0, 0, 1],
     }]})
     assert len(cube.data.vertices) > before_vertices, bisect
     assert bisect[0]["changed_elements"] > 0, bisect

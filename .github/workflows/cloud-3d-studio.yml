@@ -68,13 +68,14 @@ jobs:
           echo "value=$SAFE_NAME" >> "$GITHUB_OUTPUT"
 
       - name: Build scene and export all formats
+        env:
+          MODEL_PROMPT: ${{ inputs.prompt }}
+          MODEL_STYLE: ${{ inputs.style }}
+          MODEL_QUALITY: ${{ inputs.quality }}
         run: |
           mkdir -p output
           export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
-          PROMPT="${{ inputs.prompt }}"
-          STYLE="${{ inputs.style }}"
-          QUALITY="${{ inputs.quality }}"
-          blender --background --factory-startup --python-exit-code 1 --python blender/scripts/build_scene.py -- --output-dir output --name "${{ steps.names.outputs.value }}" --prompt "$PROMPT" --style "$STYLE" --quality "$QUALITY"
+          blender --background --factory-startup --python-exit-code 1 --python blender/scripts/build_scene.py -- --output-dir output --name "${{ steps.names.outputs.value }}" --prompt "$MODEL_PROMPT" --style "$MODEL_STYLE" --quality "$MODEL_QUALITY"
 
       - name: Upload project files
         uses: actions/upload-artifact@v4

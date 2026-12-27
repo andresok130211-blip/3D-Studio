@@ -6,12 +6,7 @@
 {$PUBLIC_DOMAIN:localhost} {
   encode zstd gzip
 
-  @missing_auth not header Authorization *
-  handle @missing_auth {
-    respond "Authentication required" 401
-  }
-
-  basicauth {
+  basic_auth {
     {$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
   }
 

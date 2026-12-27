@@ -31,7 +31,7 @@ The model factory lives in `blender/scripts/model_factory.py`; the scene, lighti
 
 ## Quality and performance
 
-Generated scenes use Eevee with AgX color management, scale-aware soft area lighting, a size-aware beveled display plinth, automatically framed cameras and multi-angle previews. Full environment templates include road layouts and markings, terminal and control-tower structures, buildings and facade glazing, trees and street furniture, shipping containers, cranes, industrial silos and pipework. The metadata includes model dimensions as well as mesh statistics. The workflow is configured for practical CPU rendering. Complex scenes, high-resolution textures and extra render views increase runtime and artifact size. GitHub-hosted runners do not guarantee a GPU, so maximum quality is not a promise of GPU render speed.
+Generated scenes use Eevee with AgX color management, scale-aware soft area lighting, a size-aware beveled display plinth, automatically framed cameras and multi-angle previews. Full environment templates include road layouts and markings, terminal and control-tower structures, buildings and facade glazing, trees and street furniture, shipping containers, cranes, industrial silos and pipework. They also receive an additional top-down plan preview alongside the hero, front and side views. The metadata includes model dimensions as well as mesh statistics. The workflow is configured for practical CPU rendering. Complex scenes, high-resolution textures and extra render views increase runtime and artifact size. GitHub-hosted runners do not guarantee a GPU, so maximum quality is not a promise of GPU render speed.
 
 ## Formats
 

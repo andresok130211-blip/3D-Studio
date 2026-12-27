@@ -6,6 +6,7 @@ import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scene_introspection import build_scene_report
+from scene_api import _object
 
 
 def main():
@@ -23,6 +24,7 @@ def main():
     assert report["scene"]["active_camera"] == bpy.context.scene.camera.name
     cube_report = next(item for item in report["objects"] if item["name"] == "AI Test Cube")
     assert cube_report["id"] == "test-cube-stable-id"
+    assert _object("test-cube-stable-id") == cube
     assert cube_report["id_source"] == "persistent_uuid"
     assert cube_report["mesh"]["vertices"] == 8
     assert cube_report["mesh"]["faces"] == 6

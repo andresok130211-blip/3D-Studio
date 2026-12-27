@@ -71,3 +71,32 @@ jobs:
           assert "top" in metadata["preview_views"], metadata
           print("FULL SCENE EXPORT PASSED:", metadata["model_statistics"])
           PY
+
+      - name: Smoke-test native editable Blender project and exports
+        run: |
+          export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
+          mkdir -p /tmp/native-blender-smoke
+          OPS='{"operations":[{"op":"clear_scene"},{"op":"add_primitive","primitive":"CUBE","name":"Test Building","location":[0,0,1],"scale":[3,2,2]},{"op":"add_modifier","object":"Test Building","modifier":"BEVEL","name":"Facade Bevel","settings":{"width":0.06,"segments":3}},{"op":"set_material","object":"Test Building","name":"Facade Material","color":[0.2,0.35,0.5,1],"metallic":0.2,"roughness":0.35},{"op":"keyframe","object":"Test Building","frame":1,"location":[0,0,1]},{"op":"keyframe","object":"Test Building","frame":48,"rotation_deg":[0,0,360]}]}'
+          blender --background --factory-startup --python-exit-code 1 --python blender/scripts/build_scene.py -- --project-mode native --operations-json "$OPS" --output-dir /tmp/native-blender-smoke --name native-scene-check --quality draft
+          python3 - <<'PY'
+          import json
+          import os
+
+          folder = "/tmp/native-blender-smoke"
+          name = "native-scene-check"
+          expected = [
+              ".blend", ".glb", ".gltf", ".fbx", ".obj", ".stl",
+              "_preview.png", "_front.png", "_side.png", "_metadata.json",
+          ]
+          missing = [name + suffix for suffix in expected
+                     if not os.path.isfile(os.path.join(folder, name + suffix))
+                     or os.path.getsize(os.path.join(folder, name + suffix)) == 0]
+          if missing:
+              raise SystemExit("Missing native Blender exports: " + ", ".join(missing))
+          with open(os.path.join(folder, name + "_metadata.json"), encoding="utf-8") as handle:
+              metadata = json.load(handle)
+          assert metadata["project_kind"] == "native_scene", metadata
+          assert metadata["model_type"] == "native_scene", metadata
+          assert metadata["operation_count"] == 6, metadata
+          print("NATIVE BLENDER PROJECT EXPORT PASSED:", metadata["model_statistics"])
+          PY

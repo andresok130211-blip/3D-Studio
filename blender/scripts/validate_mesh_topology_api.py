@@ -5,6 +5,7 @@ import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scene_api import apply_operations
+from mesh_geometry_inspection import build_mesh_geometry_report
 
 
 def _make_two_loops():
@@ -39,19 +40,38 @@ def main():
     cube = bpy.context.object
     cube.name = "Bisect Test"
     before_vertices = len(cube.data.vertices)
+    initial_snapshot = build_mesh_geometry_report(cube.name, max_elements=100)
     bisect = apply_operations({"operations": [{
         "op": "mesh_edit", "object": cube.name, "action": "bisect_plane",
         "plane_co": [0, 0, 0], "plane_no": [0, 0, 1],
+        "expected_mesh_fingerprint": initial_snapshot["mesh_fingerprint"],
     }]})
+    assert len(bisect[0]["mesh_fingerprint"]) == 64
+
+    # A topology snapshot must not be reused after the underlying mesh changes.
+    try:
+        apply_operations({"operations": [{
+            "op": "mesh_edit", "object": cube.name, "action": "flip_normals",
+            "expected_mesh_fingerprint": initial_snapshot["mesh_fingerprint"],
+        }]})
+    except ValueError as exc:
+        assert "stale" in str(exc).lower(), str(exc)
+    else:
+        raise AssertionError("Stale mesh fingerprint was not rejected")
     assert len(cube.data.vertices) > before_vertices, bisect
     assert bisect[0]["changed_elements"] > 0, bisect
 
-    apply_operations({"operations": [{
+    post_bisect_snapshot = build_mesh_geometry_report(cube.name, max_elements=100)
+    flipped = apply_operations({"operations": [{
         "op": "mesh_edit", "object": cube.name, "action": "flip_normals",
+        "expected_mesh_fingerprint": post_bisect_snapshot["mesh_fingerprint"],
     }]})
+    post_flip_snapshot = build_mesh_geometry_report(cube.name, max_elements=100)
     repaired = apply_operations({"operations": [{
         "op": "mesh_edit", "object": cube.name, "action": "recalc_normals",
+        "expected_mesh_fingerprint": post_flip_snapshot["mesh_fingerprint"],
     }]})
+    assert len(flipped[0]["mesh_fingerprint"]) == 64
     assert repaired[0]["faces"] == len(cube.data.polygons), repaired
     assert len(cube.data.polygons) > 0
 
@@ -60,10 +80,12 @@ def main():
     subdivide_cube = bpy.context.object
     subdivide_cube.name = "Subdivide Test"
     initial_vertices = len(subdivide_cube.data.vertices)
+    subdivide_snapshot = build_mesh_geometry_report(subdivide_cube.name, max_elements=100)
     subdivide = apply_operations({"operations": [{
         "op": "mesh_edit", "object": subdivide_cube.name,
         "action": "subdivide_edges", "indices": list(range(len(subdivide_cube.data.edges))),
         "cuts": 1, "use_only_quads": True,
+        "expected_mesh_fingerprint": subdivide_snapshot["mesh_fingerprint"],
     }]})
     assert len(subdivide_cube.data.vertices) > initial_vertices, subdivide
 
@@ -72,9 +94,11 @@ def main():
     dissolve_cube = bpy.context.object
     dissolve_cube.name = "Dissolve Edge Test"
     initial_edges = len(dissolve_cube.data.edges)
+    dissolve_snapshot = build_mesh_geometry_report(dissolve_cube.name, max_elements=100)
     dissolved = apply_operations({"operations": [{
         "op": "mesh_edit", "object": dissolve_cube.name,
         "action": "dissolve_edges", "indices": [0],
+        "expected_mesh_fingerprint": dissolve_snapshot["mesh_fingerprint"],
     }]})
     assert len(dissolve_cube.data.edges) < initial_edges, dissolved
 

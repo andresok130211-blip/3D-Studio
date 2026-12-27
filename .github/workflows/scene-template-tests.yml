@@ -34,7 +34,7 @@ jobs:
 
       - name: Compile Python scripts
         run: |
-          python3 -m py_compile blender/scripts/model_factory.py blender/scripts/scene_api.py blender/scripts/build_scene.py blender/scripts/ai_task_runner.py blender/scripts/validate_ai_task_runner.py blender/scripts/ai_bridge.py blender/scripts/validate_ai_bridge.py blender/scripts/validate_templates.py blender/scripts/validate_native_api.py blender/scripts/scene_introspection.py blender/scripts/validate_scene_introspection.py blender/scripts/operation_catalog.py blender/scripts/validate_operation_catalog.py blender/scripts/ai_task_runner.py blender/scripts/validate_ai_task_runner.py blender/scripts/node_graph_introspection.py blender/scripts/node_graph_api.py blender/scripts/validate_node_graph_api.py blender/scripts/validate_node_graph_introspection.py
+          python3 -m py_compile blender/scripts/model_factory.py blender/scripts/scene_api.py blender/scripts/build_scene.py blender/scripts/ai_task_runner.py blender/scripts/validate_ai_task_runner.py blender/scripts/ai_bridge.py blender/scripts/validate_ai_bridge.py blender/scripts/validate_templates.py blender/scripts/validate_native_api.py blender/scripts/scene_introspection.py blender/scripts/validate_scene_introspection.py blender/scripts/operation_catalog.py blender/scripts/validate_operation_catalog.py blender/scripts/ai_task_runner.py blender/scripts/validate_ai_task_runner.py blender/scripts/node_graph_introspection.py blender/scripts/node_graph_api.py blender/scripts/validate_node_graph_api.py blender/scripts/validate_node_graph_introspection.py blender/scripts/validate_mesh_topology_api.py
 
       - name: Validate native Blender editing operations
         run: |
@@ -75,6 +75,10 @@ jobs:
       - name: Validate native Blender node graph editing
         run: |
           blender --background --factory-startup --python-exit-code 1 --python blender/scripts/validate_node_graph_api.py
+
+      - name: Validate advanced BMesh topology operations
+        run: |
+          blender --background --factory-startup --python-exit-code 1 --python blender/scripts/validate_mesh_topology_api.py
 
       - name: Validate AI-readable Blender scene inspection
         run: |

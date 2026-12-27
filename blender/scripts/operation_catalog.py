@@ -29,7 +29,7 @@ OPERATIONS = {
     "move_to_collection": {"required": ["object", "collection"], "optional": [], "effect": "hierarchy", "summary": "Move an object to a collection."},
     "set_origin": {"required": ["object"], "optional": ["mode"], "effect": "transform", "summary": "Set an object's origin."},
     "import_model": {"required": ["path"], "optional": ["format"], "effect": "external_io", "summary": "Import a supported 3D model file."},
-    "node_graph_edit": {"required": ["owner_kind", "owner_name", "action"], "optional": ["node_type", "node_name", "socket", "value", "from_node", "from_socket", "to_node", "to_socket", "tree_type"], "effect": "materials", "summary": "Create nodes, set input defaults, or link sockets in a native Blender node tree."},
+    "node_graph_edit": {"required": ["owner_kind", "owner_name", "operations"], "optional": ["tree_type"], "effect": "materials", "summary": "Create nodes, set input defaults, or link sockets in a native Blender node tree."},
     "set_material": {"required": ["object", "name"], "optional": ["color", "metallic", "roughness"], "effect": "materials", "summary": "Set the primary material on an object."},
     "add_text": {"required": ["text"], "optional": ["name", "location", "size", "extrude"], "effect": "create", "summary": "Create editable text geometry."},
     "add_light": {"required": [], "optional": ["type", "name", "location", "energy", "size"], "effect": "create", "summary": "Create a native Blender light."},

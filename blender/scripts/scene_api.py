@@ -274,8 +274,8 @@ def _mesh_edit(op):
                     if index < 0 or index >= len(bm.faces):
                         raise ValueError("Face index out of range: " + str(index))
                     faces.append(bm.faces[index])
-            result = bmesh.ops.recalc_face_normals(bm, faces=faces)
-            changed = len(result.get("faces", [])) or len(faces)
+            bmesh.ops.recalc_face_normals(bm, faces=faces)
+            changed = len(faces)
         elif action == "flip_normals":
             indices = op.get("indices")
             if indices is None:
@@ -289,8 +289,8 @@ def _mesh_edit(op):
                     if index < 0 or index >= len(bm.faces):
                         raise ValueError("Face index out of range: " + str(index))
                     faces.append(bm.faces[index])
-            result = bmesh.ops.reverse_faces(bm, faces=faces)
-            changed = len(result.get("faces", [])) or len(faces)
+            bmesh.ops.reverse_faces(bm, faces=faces)
+            changed = len(faces)
         else:
             raise ValueError("Unsupported mesh edit action: " + action)
         bm.normal_update()

@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "task_id": "create-product-blockout-001",
+  "task": "Create a simple editable product blockout with a beveled body and a camera-ready scene.",
+  "operations": {
+    "operations": [
+      {"op": "clear_scene"},
+      {"op": "add_primitive", "primitive": "CUBE", "name": "Product Body", "location": [0, 0, 1], "scale": [2, 1, 0.5]},
+      {"op": "add_modifier", "object": "Product Body", "modifier": "BEVEL", "name": "Soft Edges", "settings": {"width": 0.08, "segments": 3}},
+      {"op": "set_material", "object": "Product Body", "name": "Body Material", "color": [0.12, 0.22, 0.34, 1], "metallic": 0.35, "roughness": 0.3}
+    ]
+  },
+  "acceptance": {
+    "required_objects": ["Product Body"],
+    "object_types": {"Product Body": "MESH"},
+    "minimum_faces": {"Product Body": 6},
+    "min_mesh_count": 1,
+    "require_camera": true,
+    "require_light": true
+  }
+}

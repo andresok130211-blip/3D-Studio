@@ -59,7 +59,7 @@ def object_bounds(objects):
     bpy.context.view_layer.update()
     points = [
         obj.matrix_world @ Vector(corner)
-        for obj in objects if obj.type == "MESH"
+        for obj in objects if obj.type in {"MESH", "CURVE", "FONT"}
         for corner in obj.bound_box
     ]
     if not points:

@@ -6,6 +6,25 @@ MAX_NODE_OPS = 100
 OWNER_KINDS = {"MATERIAL", "WORLD", "COMPOSITOR", "GEOMETRY_NODES"}
 
 
+def _new_geometry_node_group(modifier, name):
+    """Create a valid Geometry Nodes group with a pass-through geometry interface."""
+    group = bpy.data.node_groups.new(name + " | AI Graph", "GeometryNodeTree")
+    modifier.node_group = group
+    if hasattr(group, "interface"):
+        group.interface.new_socket(
+            name="Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+        group.interface.new_socket(
+            name="Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    else:
+        group.inputs.new("NodeSocketGeometry", "Geometry")
+        group.outputs.new("NodeSocketGeometry", "Geometry")
+    input_node = group.nodes.new("NodeGroupInput")
+    output_node = group.nodes.new("NodeGroupOutput")
+    group.links.new(input_node.outputs.get("Geometry"),
+                    output_node.inputs.get("Geometry"))
+    return group
+
+
 def _tree(owner_kind, owner_name, tree_type=None):
     kind = str(owner_kind).upper()
     name = str(owner_name)
@@ -39,7 +58,9 @@ def _tree(owner_kind, owner_name, tree_type=None):
         raise ValueError("Geometry Nodes modifier not found: " + name)
     if modifier.node_group is None:
         group_type = str(tree_type or "GeometryNodeTree")
-        modifier.node_group = bpy.data.node_groups.new(name + " | AI Graph", group_type)
+        if group_type != "GeometryNodeTree":
+            raise ValueError("Geometry Nodes modifier requires a GeometryNodeTree")
+        return _new_geometry_node_group(modifier, name)
     return modifier.node_group
 
 

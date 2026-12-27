@@ -1,0 +1,84 @@
+# AI Agent Protocol for Cloud 3D Studio
+
+## Purpose
+
+Cloud 3D Studio is an AI-first control plane for the real Blender application. Blender's native scene data and Python API are authoritative. This is not a simplified editor and it is not a collection of prebuilt models.
+
+The protocol is designed to be usable by ChatGPT and by other agents that can exchange JSON and invoke Python/Blender tools.
+
+## Agent cycle
+
+1. **Understand** — translate the user's request into measurable acceptance criteria.
+2. **Inspect** — run `scene_introspection.build_scene_report()` against the current scene. Never assume object names, dimensions, materials, or topology.
+3. **Plan** — prepare an ordered `operations` batch. Include expected changes and identify destructive steps.
+4. **Preflight** — call `operation_catalog.validate_operation_batch()`. Stop if it reports errors. Ask for approval before destructive edits, overwrites, or external file imports when the user's intent does not clearly authorize them.
+5. **Execute** — pass the batch to `scene_api.apply_operations()`. Operations execute sequentially; a later failure does not automatically roll back earlier successful operations.
+6. **Inspect again** — create a fresh scene report and compare it with the original snapshot.
+7. **Verify** — evaluate task acceptance criteria, geometry diagnostics, material assignments, UVs, camera/light setup, and render settings.
+8. **Preview** — render a preview and inspect it. A successful script exit is not proof that the visual result is correct.
+9. **Revise** — prepare a small corrective batch, execute, inspect, and verify again.
+10. **Deliver** — save the native `.blend` project and requested interchange formats with a machine-readable report.
+
+## Discovery contract
+
+Import `blender/scripts/operation_catalog.py` and call:
+
+```python
+from operation_catalog import get_operation_catalog
+catalog = get_operation_catalog()
+```
+
+The catalog declares operation names, required and optional arguments, side-effect classes, and a batch contract. The executor remains `scene_api.apply_operations(spec)`.
+
+Preflight example:
+
+```python
+from operation_catalog import validate_operation_batch
+result = validate_operation_batch({
+    "operations": [
+        {"op": "add_primitive", "primitive": "CUBE", "name": "Block"}
+    ]
+})
+if not result["valid"]:
+    raise ValueError(result["errors"])
+```
+
+This first preflight layer checks operation names and required keys only. It does not replace Blender runtime validation, file permission checks, path sandboxing, or scene-specific validation.
+
+## Scene inspection contract
+
+Import `blender/scripts/scene_introspection.py` and call:
+
+```python
+from scene_introspection import build_scene_report
+snapshot = build_scene_report()
+```
+
+The report is JSON-serializable and includes scene settings, object transforms and bounds, collections, materials, modifiers, animation flags, mesh topology counts, UV layers, cameras, lights, and diagnostics.
+
+## Multi-agent interoperability
+
+Agents should exchange:
+- the user's task and acceptance criteria;
+- the initial scene snapshot;
+- the operation batch and preflight result;
+- execution result or error;
+- the post-edit scene snapshot;
+- preview image references and verification findings;
+- final `.blend` and interchange exports.
+
+An agent must not assume another agent's hidden context. All necessary state should be included in the shared task package or reconstructed from the current Blender scene.
+
+## Safety and reliability rules
+
+- Treat `.blend` as the editable source of truth; interchange exports may lose Blender-specific features.
+- Inspect before editing and after every meaningful batch.
+- Do not silently delete, overwrite, apply modifiers, or import arbitrary external paths.
+- Keep operations small enough to diagnose, but group related edits when their dependencies are clear.
+- On failure, inspect the current scene before retrying; do not blindly replay a partially completed batch.
+- Validate the rendered result as well as the data model.
+- Never claim an autonomous task loop or live cloud desktop is deployed until the corresponding agent runtime and persistent host actually exist.
+
+## Current implementation boundary
+
+The repository currently provides a native Blender operation API, scene introspection, an operation discovery/preflight contract, headless render/export workflows, and a separately tested remote-desktop container setup. The complete autonomous agent runtime, multi-agent authentication/permissions, persistent hosted desktop deployment, secure asset sandbox, and visual feedback loop remain future implementation work.

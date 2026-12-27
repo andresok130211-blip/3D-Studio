@@ -19,9 +19,15 @@ The protocol is designed to be usable by ChatGPT and by other agents that can ex
 9. **Revise** — prepare a small corrective batch, execute, inspect, and verify again.
 10. **Deliver** — save the native `.blend` project and requested interchange formats with a machine-readable report.
 
+## Structured task envelope
+
+Agents should submit a JSON task that follows `schemas/ai-task.schema.json`. A complete example is in `examples/ai-task-product-block.json`. The task includes a version, task ID, ordered native Blender operations, and optional measurable acceptance criteria. The runtime validates operation names and required arguments before changing the scene, executes the operations, then evaluates the acceptance criteria against a fresh Blender scene snapshot. A task is only marked `verified` when those checks pass.
+
+The runtime is deterministic execution and verification infrastructure; it does not itself contain or impersonate an LLM. ChatGPT or another agent is responsible for interpreting the user's request and planning the JSON task.
+
 ## Discovery contract
 
-Import `blender/scripts/operation_catalog.py` and call:
+Import `blender/scripts/ai_task_runner.py` and call `run_ai_task(task)` to execute and verify a task envelope inside Blender. For operation discovery, import `blender/scripts/operation_catalog.py` and call:
 
 ```python
 from operation_catalog import get_operation_catalog
@@ -92,4 +98,4 @@ An agent must not assume another agent's hidden context. All necessary state sho
 
 ## Current implementation boundary
 
-The repository currently provides a native Blender operation API, scene introspection, an operation discovery/preflight contract, headless render/export workflows, and a separately tested remote-desktop container setup. The complete autonomous agent runtime, multi-agent authentication/permissions, persistent hosted desktop deployment, secure asset sandbox, and visual feedback loop remain future implementation work.
+The repository currently provides a native Blender operation API, scene and node-graph introspection, an operation discovery/preflight contract, a deterministic task executor with acceptance checks, headless render/export workflows, and a separately tested remote-desktop container setup. The complete autonomous agent runtime, multi-agent authentication/permissions, persistent hosted desktop deployment, secure asset sandbox, and visual feedback loop remain future implementation work.

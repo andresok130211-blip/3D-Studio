@@ -8,6 +8,19 @@ on:
         required: true
         default: "my-3d-project"
         type: string
+      project_mode:
+        description: "Choose procedural starter templates or native Blender editing"
+        required: true
+        default: "template"
+        type: choice
+        options:
+          - template
+          - native
+      operations_json:
+        description: "Optional native Blender operations as JSON (used in native mode)"
+        required: false
+        default: '{"operations":[]}'
+        type: string
       prompt:
         description: "Describe one 3D object or a complete environment scene in English or Russian"
         required: true
@@ -72,12 +85,15 @@ jobs:
           MODEL_PROMPT: ${{ inputs.prompt }}
           MODEL_STYLE: ${{ inputs.style }}
           MODEL_QUALITY: ${{ inputs.quality }}
+          PROJECT_MODE: ${{ inputs.project_mode }}
+          OPERATIONS_JSON: ${{ inputs.operations_json }}
         run: |
           mkdir -p output
           export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
-          python3 -m py_compile blender/scripts/model_factory.py blender/scripts/build_scene.py blender/scripts/validate_templates.py
+          python3 -m py_compile blender/scripts/model_factory.py blender/scripts/scene_api.py blender/scripts/build_scene.py blender/scripts/validate_templates.py blender/scripts/validate_native_api.py
           blender --background --factory-startup --python-exit-code 1 --python blender/scripts/validate_templates.py
-          blender --background --factory-startup --python-exit-code 1 --python blender/scripts/build_scene.py -- --output-dir output --name "${{ steps.names.outputs.value }}" --prompt "$MODEL_PROMPT" --style "$MODEL_STYLE" --quality "$MODEL_QUALITY"
+          blender --background --factory-startup --python-exit-code 1 --python blender/scripts/validate_native_api.py
+          blender --background --factory-startup --python-exit-code 1 --python blender/scripts/build_scene.py -- --project-mode "$PROJECT_MODE" --operations-json "$OPERATIONS_JSON" --output-dir output --name "${{ steps.names.outputs.value }}" --prompt "$MODEL_PROMPT" --style "$MODEL_STYLE" --quality "$MODEL_QUALITY"
 
       - name: Upload project files
         uses: actions/upload-artifact@v4

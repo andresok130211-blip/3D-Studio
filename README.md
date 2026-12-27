@@ -25,13 +25,13 @@ Open **Actions → Cloud 3D Studio → Run workflow** and provide:
 - **Style:** realistic, colorful, minimal, or industrial.
 - **Quality:** draft, high, or ultra. Higher settings increase render time.
 
-The current prompt engine is a deterministic procedural template generator. It recognizes six model families (aircraft, buildings, cars, ships, trees, and generic products), builds editable mesh parts, and applies a selected material palette. It is a real first step toward prompt-based modelling, but it does **not** yet understand every arbitrary object or create free-form geometry from natural language. For unusual concepts, a dedicated AI 3D service or a new Blender template will be needed.
+The current prompt engine is a deterministic procedural template generator. It recognizes nine model families (aircraft, buildings, cars, ships, trees, drones, furniture, robots, and generic products), builds editable mesh parts, applies a selected material palette, automatically places the model on a correctly sized display plinth, and frames the cameras to its actual dimensions. It is a real first step toward prompt-based modelling, but it does **not** yet understand every arbitrary object or create free-form geometry from natural language. For unusual concepts, a dedicated AI 3D service or a new Blender template will be needed.
 
 The model factory lives in `blender/scripts/model_factory.py`; the scene, lighting, previews and exports are orchestrated by `blender/scripts/build_scene.py`. ChatGPT can add templates and improve the geometry without requiring a desktop computer.
 
 ## Quality and performance
 
-The starter scene uses Eevee with AgX color management, soft area lighting, smooth hero geometry, a beveled display pedestal and multi-angle previews. The workflow is configured for practical CPU rendering. Complex scenes, high-resolution textures and extra render views increase runtime and artifact size. GitHub-hosted runners do not guarantee a GPU, so maximum quality is not a promise of GPU render speed.
+Generated scenes use Eevee with AgX color management, soft area lighting, a size-aware beveled display plinth, automatically framed cameras and multi-angle previews. The metadata includes model dimensions as well as mesh statistics. The workflow is configured for practical CPU rendering. Complex scenes, high-resolution textures and extra render views increase runtime and artifact size. GitHub-hosted runners do not guarantee a GPU, so maximum quality is not a promise of GPU render speed.
 
 ## Formats
 

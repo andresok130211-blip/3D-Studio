@@ -39,6 +39,27 @@ def main():
     else:
         raise AssertionError("Invalid operation should fail preflight")
     assert len(bpy.context.scene.objects) == before_count, "Preflight must not mutate the scene"
+
+    # Destructive operations must be rejected before touching the scene unless
+    # the task envelope carries an explicit effect-level approval.
+    try:
+        run_ai_task({
+            "task_id": "ci-unapproved-delete",
+            "operations": {"operations": [{"op": "delete", "object": "AI Contract Cube"}]},
+        })
+    except ValueError as exc:
+        assert "Explicit approval required" in str(exc), str(exc)
+    else:
+        raise AssertionError("Destructive operation should require explicit approval")
+    assert bpy.context.scene.objects.get("AI Contract Cube") is not None
+
+    approved = run_ai_task({
+        "task_id": "ci-approved-delete",
+        "approved_effects": ["destructive"],
+        "operations": {"operations": [{"op": "delete", "object": "AI Contract Cube"}]},
+    })
+    assert approved["preflight"]["approval"]["passed"]
+    assert bpy.context.scene.objects.get("AI Contract Cube") is None
     print("AI TASK RUNNER VALIDATION PASSED:", result["task_id"])
 
 

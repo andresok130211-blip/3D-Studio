@@ -88,7 +88,7 @@ def torus(name, location, major, minor, material, rotation=(0, 0, 0)):
 def detect_type(prompt):
     p = (prompt or "").lower()
     groups = {
-        "airport_scene": ("аэропорт", "аэродром", "airport scene", "airport complex", "terminal complex"),
+        "airport_scene": ("аэропорт", "аэродром", "airport", "airfield", "terminal complex"),
         "city_scene": ("городской квартал", "городская улица", "город", "city block", "city scene", "city street", "urban district"),
         "harbor_scene": ("морской порт", "порт", "гавань", "harbor scene", "seaport", "port scene"),
         "industrial_scene": ("промышленная зона", "завод", "фабрика", "industrial site", "factory complex", "industrial scene"),
@@ -405,7 +405,7 @@ def build_airport_scene(m):
     cylinder("Air traffic control tower shaft", (4.2, -6.0, 3.0), 0.28, 3.0, env["concrete"])
     cube("Control tower glazing", (4.2, -6.0, 4.55), (1.15, 0.92, 0.78), m["glass"], 0.08)
     cube("Control tower roof", (4.2, -6.0, 5.0), (1.28, 1.02, 0.12), m["accent"], 0.035)
-    place_builder(build_aircraft, m, (1.6, -1.0, 0.20), 1.0)
+    place_builder(build_aircraft, m, (1.6, -1.0, 0.50), 1.0)
     for x in (-2.2, 2.7):
         cube("Passenger boarding bridge", (x, -4.65, 1.35), (0.85, 2.8, 0.36), env["metal"], 0.07)
         cube("Passenger bridge glazing", (x, -4.65, 1.57), (0.70, 2.55, 0.06), m["glass"], 0.02)
@@ -423,7 +423,7 @@ def build_harbor_scene(m):
     cube("Harbor water basin", (0, 0, 0.02), (20, 16, 0.12), env["water"])
     cube("Concrete quay", (0, -4.6, 0.18), (20, 6.2, 0.28), env["concrete"])
     cube("Cargo pier extension", (-5.8, 1.0, 0.18), (4.0, 8.0, 0.28), env["concrete"])
-    place_builder(build_ship, m, (0.8, 2.0, 0.32), 1.55, 0.0)
+    place_builder(build_ship, m, (0.8, 2.0, 0.65), 1.55, 0.0)
     for row, y in enumerate((-5.3, -3.3)):
         for index, x in enumerate((-7.2, -4.2, -1.2, 1.8, 4.8, 7.8)):
             cube("Shipping container", (x, y, 1.05), (2.55, 1.45, 1.45),
@@ -490,5 +490,15 @@ BUILDERS = {
 def build_model(prompt, style):
     kind = detect_type(prompt)
     materials = palette(style)
+    existing = {obj.as_pointer() for obj in bpy.context.scene.objects}
     BUILDERS[kind](materials)
+
+    # Keep all pieces together in the Blender Outliner as one editable asset/scene.
+    bpy.ops.object.empty_add(type="PLAIN_AXES", location=(0, 0, 0))
+    root = bpy.context.object
+    root.name = "Scene Root | " + kind
+    root.empty_display_size = 0.65
+    for obj in bpy.context.scene.objects:
+        if obj.as_pointer() not in existing and obj != root and obj.type == "MESH":
+            obj.parent = root
     return kind, materials

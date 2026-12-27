@@ -16,7 +16,7 @@ jobs:
   template-smoke-tests:
     name: Compile scripts and test all model templates
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - name: Check out project
         uses: actions/checkout@v4
@@ -37,3 +37,32 @@ jobs:
         run: |
           export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
           blender --background --factory-startup --python-exit-code 1 --python blender/scripts/validate_templates.py
+
+      - name: Smoke-test full airport scene export and top preview
+        run: |
+          export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
+          mkdir -p /tmp/cloud-scene-smoke
+          blender --background --factory-startup --python-exit-code 1 --python blender/scripts/build_scene.py -- --output-dir /tmp/cloud-scene-smoke --name airport-scene-check --prompt "complete airport scene" --style realistic --quality draft
+          python3 - <<'PY'
+          import json
+          import os
+
+          folder = "/tmp/cloud-scene-smoke"
+          name = "airport-scene-check"
+          expected = [
+              ".blend", ".glb", ".gltf", ".fbx", ".obj", ".stl",
+              "_preview.png", "_front.png", "_side.png", "_top.png",
+              "_metadata.json",
+          ]
+          missing = [name + suffix for suffix in expected
+                     if not os.path.isfile(os.path.join(folder, name + suffix))
+                     or os.path.getsize(os.path.join(folder, name + suffix)) == 0]
+          if missing:
+              raise SystemExit("Missing smoke-test exports: " + ", ".join(missing))
+          with open(os.path.join(folder, name + "_metadata.json"), encoding="utf-8") as handle:
+              metadata = json.load(handle)
+          assert metadata["project_kind"] == "environment_scene", metadata
+          assert metadata["model_type"] == "airport_scene", metadata
+          assert "top" in metadata["preview_views"], metadata
+          print("FULL SCENE EXPORT PASSED:", metadata["model_statistics"])
+          PY

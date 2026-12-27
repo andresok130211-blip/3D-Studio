@@ -9,7 +9,7 @@ on:
         default: "my-3d-project"
         type: string
       prompt:
-        description: "Describe the 3D model in English or Russian"
+        description: "Describe one 3D object or a complete environment scene in English or Russian"
         required: true
         default: "modern passenger aircraft"
         type: string

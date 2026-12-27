@@ -40,10 +40,11 @@ def main():
             {"op": "keyframe", "object": "Test Cube", "frame": 1, "location": [1, 2, 3]},
             {"op": "keyframe", "object": "Test Cube", "frame": 24, "location": [2, 2, 3], "rotation_deg": [0, 0, 90]},
             {"op": "set_units", "system": "METRIC", "scale_length": 1.0},
-            {"op": "set_render", "engine": "BLENDER_EEVEE", "resolution_x": 640, "resolution_y": 480, "percentage": 50, "samples": 16}
+            {"op": "set_render", "engine": "BLENDER_EEVEE", "resolution_x": 640, "resolution_y": 480, "percentage": 50, "samples": 16},
+            {"op": "assign_ai_ids"}
         ]
     })
-    assert len(result) == 30, len(result)
+    assert len(result) == 31, len(result)
     assert bpy.data.objects.get("Custom Pyramid") is not None
     assert len(bpy.data.objects["Custom Pyramid"].data.vertices) == 5
     assert bpy.data.objects["Custom Pyramid"].data.vertices[4].co.z == 2.5
@@ -62,6 +63,8 @@ def main():
     assert bpy.data.collections.get("Architecture") is not None
     assert bpy.data.objects["Test Cube"].users_collection[0].name == "Architecture"
     assert bpy.context.scene.camera is not None
+    assert all(isinstance(obj.get("_ai_object_id"), str) and obj.get("_ai_object_id") for obj in bpy.context.scene.objects)
+    assert len({obj["_ai_object_id"] for obj in bpy.context.scene.objects}) == len(bpy.context.scene.objects)
     assert bpy.context.scene.frame_end >= 24
     print("NATIVE BLENDER API VALIDATION PASSED:", len(result), "operations")
 

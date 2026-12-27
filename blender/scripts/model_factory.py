@@ -93,6 +93,9 @@ def detect_type(prompt):
         "car": ("машин", "автомоб", "car", "vehicle", "sedan"),
         "ship": ("кораб", "судн", "яхт", "ship", "boat", "yacht"),
         "tree": ("дерев", "сосна", "елк", "tree", "pine"),
+        "drone": ("дрон", "квадрокоптер", "беспилот", "drone", "quadcopter", "uav"),
+        "furniture": ("стул", "кресл", "диван", "мебел", "chair", "sofa", "furniture", "desk", "стол"),
+        "robot": ("робот", "андроид", "robot", "android", "mech"),
         "product": ("телефон", "гаджет", "продукт", "product", "phone", "speaker", "device"),
     }
     for kind, words in groups.items():
@@ -196,6 +199,47 @@ def build_tree(m):
         cone("Evergreen crown", (0, 0, z), radius, 0.04, 1.25, m["body"])
 
 
+def build_drone(m):
+    # Compact quadcopter with four guarded rotors and a camera gimbal.
+    cube("Drone central chassis", (0, 0, 0.72), (0.72, 0.62, 0.28), m["body"], 0.13)
+    sphere("Drone nose sensor", (-0.38, 0, 0.68), (0.12, 0.19, 0.12), m["glass"])
+    for x in (-0.72, 0.72):
+        for y in (-0.72, 0.72):
+            cube("Rotor arm", (x * 0.52, y * 0.52, 0.72), (0.95, 0.12, 0.10), m["accent"], 0.045)
+            cylinder("Motor", (x, y, 0.78), 0.13, 0.16, m["dark"])
+            torus("Rotor guard", (x, y, 0.91), 0.34, 0.025, m["light"])
+            cube("Landing skid", (x * 0.72, y * 0.72, 0.32), (0.10, 0.10, 0.55), m["dark"], 0.035)
+    sphere("Camera gimbal", (-0.12, 0, 0.43), (0.17, 0.18, 0.13), m["accent"])
+    sphere("Camera lens", (-0.27, -0.02, 0.43), (0.035, 0.09, 0.09), m["glass"])
+
+
+def build_furniture(m):
+    # A simple upholstered chair with a curved-looking back assembled from padded volumes.
+    cube("Seat cushion", (0, 0, 0.92), (1.25, 1.15, 0.22), m["body"], 0.12)
+    cube("Chair back", (0, 0.48, 1.65), (1.25, 0.20, 1.35), m["body"], 0.14)
+    for x in (-0.48, 0.48):
+        cube("Front chair leg", (x, -0.43, 0.43), (0.10, 0.10, 0.88), m["accent"], 0.035)
+        cube("Rear chair leg", (x, 0.43, 0.43), (0.10, 0.10, 0.88), m["accent"], 0.035)
+        cube("Arm rest support", (x * 1.12, 0.02, 1.15), (0.10, 0.10, 0.55), m["accent"], 0.035)
+        cube("Arm rest", (x * 1.12, -0.02, 1.45), (0.18, 0.95, 0.12), m["body"], 0.055)
+
+
+def build_robot(m):
+    # Friendly display robot assembled from clearly separated mechanical parts.
+    cube("Robot torso", (0, 0, 1.25), (0.95, 0.58, 0.95), m["body"], 0.18)
+    sphere("Robot head", (0, -0.02, 2.05), (0.48, 0.43, 0.42), m["light"])
+    cube("Robot face display", (0, -0.405, 2.06), (0.55, 0.035, 0.22), m["glass"], 0.06)
+    for x in (-0.14, 0.14):
+        sphere("Robot eye", (x, -0.43, 2.08), (0.045, 0.025, 0.045), m["light"])
+    for x in (-0.62, 0.62):
+        cylinder("Robot shoulder", (x, 0, 1.55), 0.17, 0.24, m["accent"], (0, math.pi / 2, 0))
+        cube("Robot upper arm", (x * 1.18, 0, 1.22), (0.20, 0.24, 0.62), m["body"], 0.07)
+        sphere("Robot hand", (x * 1.18, -0.02, 0.86), (0.16, 0.16, 0.16), m["accent"])
+    for x in (-0.28, 0.28):
+        cube("Robot leg", (x, 0, 0.52), (0.22, 0.28, 0.72), m["body"], 0.07)
+        cube("Robot foot", (x, -0.13, 0.14), (0.36, 0.52, 0.18), m["dark"], 0.055)
+
+
 def build_product(m):
     cube("Main product housing", (0, 0, 0.72), (2.25, 1.45, 0.34), m["body"], 0.16)
     cube("Glass display", (0, -0.01, 0.90), (1.92, 1.12, 0.025), m["glass"], 0.035)
@@ -210,6 +254,9 @@ BUILDERS = {
     "car": build_car,
     "ship": build_ship,
     "tree": build_tree,
+    "drone": build_drone,
+    "furniture": build_furniture,
+    "robot": build_robot,
     "product": build_product,
 }
 

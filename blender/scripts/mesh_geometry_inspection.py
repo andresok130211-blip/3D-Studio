@@ -1,6 +1,8 @@
 """Bounded, read-only mesh topology inspection for external AI agents."""
+import hashlib
 import json
 import math
+import struct
 import bpy
 
 MAX_GEOMETRY_ITEMS = 10000
@@ -30,6 +32,28 @@ def _resolve_object(reference):
     if len(matches) > 1:
         raise ValueError("AI object ID is duplicated; resolve the identity before editing")
     raise ValueError("Object not found by name or AI object ID: " + token)
+
+
+def mesh_data_fingerprint(obj):
+    """Hash local mesh coordinates and indexed connectivity for stale-edit detection."""
+    if obj is None or obj.type != "MESH":
+        raise ValueError("A mesh object is required for fingerprinting")
+    mesh = obj.data
+    digest = hashlib.sha256()
+    digest.update(struct.pack("<III", len(mesh.vertices), len(mesh.edges), len(mesh.polygons)))
+    for vertex in mesh.vertices:
+        values = tuple(float(value) for value in vertex.co)
+        if not all(math.isfinite(value) for value in values):
+            raise ValueError("Mesh contains non-finite vertex coordinates")
+        digest.update(struct.pack("<3d", *values))
+    for edge in mesh.edges:
+        digest.update(struct.pack("<2I", int(edge.vertices[0]), int(edge.vertices[1])))
+    for polygon in mesh.polygons:
+        indices = [int(index) for index in polygon.vertices]
+        digest.update(struct.pack("<I", len(indices)))
+        for index in indices:
+            digest.update(struct.pack("<I", index))
+    return digest.hexdigest()
 
 
 def build_mesh_geometry_report(object_reference, max_elements=2000,
@@ -96,6 +120,7 @@ def build_mesh_geometry_report(object_reference, max_elements=2000,
         },
         "coordinate_space": "object_local",
         "counts": totals,
+        "mesh_fingerprint": mesh_data_fingerprint(obj),
         "ranges": ranges,
         "vertices": vertices,
         "edges": edges,

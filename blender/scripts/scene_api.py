@@ -46,9 +46,13 @@ def _ensure_ai_object_id(obj, force_new=False):
 
 
 def _object(name):
-    obj = bpy.data.objects.get(str(name))
+    token = str(name)
+    obj = bpy.data.objects.get(token)
     if obj is None:
-        raise ValueError("Object not found: " + str(name))
+        obj = next((candidate for candidate in bpy.data.objects
+                    if candidate.get("_ai_object_id") == token), None)
+    if obj is None:
+        raise ValueError("Object not found by name or AI object ID: " + token)
     return obj
 
 

@@ -183,7 +183,7 @@ def build_native_scene(operations_json, quality):
         "task_id": "native-scene-build",
         "operations": operation_spec,
         "acceptance": operation_spec.get("acceptance", {}),
-        "allow_destructive": operation_spec.get("allow_destructive", False),
+        "approved_effects": operation_spec.get("approved_effects", []),
         "approved_effects": operation_spec.get("approved_effects", []),
     })
     operation_results = task_result["execution"]["results"]

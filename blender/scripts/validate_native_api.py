@@ -19,6 +19,11 @@ def main():
             {"op": "transform", "object": "Test Cube", "location": [1, 2, 3], "rotation_deg": [0, 0, 45], "scale": [2, 1, 1]},
             {"op": "duplicate", "object": "Test Cube", "new_name": "Cube Copy", "offset": [3, 0, 0]},
             {"op": "add_primitive", "primitive": "UV_SPHERE", "name": "Test Sphere", "location": [0, 0, 2]},
+            {"op": "rename", "object": "Test Sphere", "new_name": "Renamed Sphere"},
+            {"op": "set_visibility", "object": "Renamed Sphere", "visible": False},
+            {"op": "set_dimensions", "object": "Test Cube", "dimensions": [4, 2, 2]},
+            {"op": "set_parent", "object": "Cube Copy", "parent": "Test Cube"},
+            {"op": "assign_material_faces", "object": "Test Cube", "name": "Accent Red", "color": [0.8, 0.05, 0.03, 1], "faces": [0]},
             {"op": "add_modifier", "object": "Test Cube", "modifier": "BEVEL", "name": "Edge bevel", "settings": {"width": 0.05, "segments": 2}},
             {"op": "apply_modifier", "object": "Test Cube", "name": "Edge bevel"},
             {"op": "set_material", "object": "Test Cube", "name": "Test Alloy", "color": [0.2, 0.4, 0.8, 1], "metallic": 0.7, "roughness": 0.25},
@@ -36,14 +41,18 @@ def main():
             {"op": "set_render", "engine": "BLENDER_EEVEE", "resolution_x": 640, "resolution_y": 480, "percentage": 50, "samples": 16}
         ]
     })
-    assert len(result) == 23, len(result)
+    assert len(result) == 28, len(result)
     assert bpy.data.objects.get("Custom Pyramid") is not None
     assert len(bpy.data.objects["Custom Pyramid"].data.vertices) == 5
     assert bpy.data.objects["Custom Pyramid"].data.vertices[4].co.z == 2.5
     assert bpy.data.objects.get("Guide Curve") is not None
     assert bpy.data.objects.get("Test Cube") is not None
     assert bpy.data.objects.get("Cube Copy") is not None
-    assert bpy.data.objects.get("Test Sphere") is not None
+    assert bpy.data.objects.get("Renamed Sphere") is not None
+    assert bpy.data.objects["Renamed Sphere"].hide_viewport
+    assert bpy.data.objects["Cube Copy"].parent == bpy.data.objects["Test Cube"]
+    assert len(bpy.data.objects["Test Cube"].data.materials) >= 2
+    assert bpy.data.objects.get("Test Sphere") is None
     assert bpy.data.objects.get("Scene Label") is not None
     assert bpy.data.objects["Test Cube"].animation_data is not None
     assert len(bpy.data.objects["Test Cube"].data.uv_layers) > 0

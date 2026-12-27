@@ -127,19 +127,25 @@ def export_obj(filepath):
 
 
 def export_stl(filepath):
-    # Prefer the built-in operator, then enable the legacy STL add-on if present.
+    # Blender 4.0 on Ubuntu may expose the operator proxy without registering it.
+    # Try the built-in exporter, then fall back to Blender's bundled legacy add-on.
     if hasattr(bpy.ops.wm, "stl_export"):
-        run_export(bpy.ops.wm.stl_export, filepath, export_selected_objects=False)
-    else:
         try:
-            bpy.ops.preferences.addon_enable(module="io_mesh_stl")
-        except Exception:
-            pass
-        if hasattr(bpy.ops.export_mesh, "stl"):
-            run_export(bpy.ops.export_mesh.stl, filepath, use_selection=False)
-        else:
-            raise RuntimeError("No STL exporter is available in this Blender build")
+            run_export(bpy.ops.wm.stl_export, filepath, export_selected_objects=False)
+            return
+        except Exception as exc:
+            print("Built-in STL exporter unavailable; trying legacy exporter:", exc)
 
+    try:
+        bpy.ops.preferences.addon_enable(module="io_mesh_stl")
+    except Exception as exc:
+        print("Could not enable io_mesh_stl add-on:", exc)
+
+    if hasattr(bpy.ops.export_mesh, "stl"):
+        run_export(bpy.ops.export_mesh.stl, filepath, use_selection=False)
+        return
+
+    raise RuntimeError("No working STL exporter is available in this Blender build")
 
 def export_all(scene, out_dir, name):
     os.makedirs(out_dir, exist_ok=True)

@@ -131,9 +131,10 @@ jobs:
         run: |
           mkdir -p output
           export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
-          python3 -m py_compile blender/scripts/model_factory.py blender/scripts/scene_api.py blender/scripts/build_scene.py blender/scripts/validate_templates.py blender/scripts/validate_native_api.py
+          python3 -m py_compile blender/scripts/model_factory.py blender/scripts/scene_api.py blender/scripts/build_scene.py blender/scripts/validate_templates.py blender/scripts/validate_native_api.py blender/scripts/scene_introspection.py blender/scripts/validate_scene_introspection.py
           blender --background --factory-startup --python-exit-code 1 --python blender/scripts/validate_templates.py
           blender --background --factory-startup --python-exit-code 1 --python blender/scripts/validate_native_api.py
+          blender --background --factory-startup --python-exit-code 1 --python blender/scripts/validate_scene_introspection.py
           blender --background --factory-startup --python-exit-code 1 --python blender/scripts/build_scene.py -- --project-mode "$PROJECT_MODE" --operations-json "$OPERATIONS_JSON" --output-dir output --name "${{ steps.request.outputs.output_name }}" --prompt "$MODEL_PROMPT" --style "$MODEL_STYLE" --quality "$MODEL_QUALITY"
 
       - name: Upload project files

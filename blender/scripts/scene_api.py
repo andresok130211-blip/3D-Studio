@@ -590,6 +590,11 @@ def apply_operations(spec):
             bpy.context.scene.unit_settings.scale_length = float(op.get("scale_length", 1.0))
             results.append({"op": action, "system": unit})
 
+        elif action == "node_graph_edit":
+            from node_graph_api import apply_node_graph_operations
+            graph_result = apply_node_graph_operations(op)
+            results.append({"op": action, **graph_result})
+
         else:
             raise ValueError("Unknown scene operation at index %d: %s" % (index, action))
 

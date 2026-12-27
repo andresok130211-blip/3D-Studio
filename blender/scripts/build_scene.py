@@ -11,6 +11,7 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from model_factory import build_model
 from scene_api import apply_operations
+from scene_introspection import build_scene_report
 
 
 def arguments():
@@ -369,6 +370,7 @@ def export_all(scene, out_dir, name, prompt, model_kind, style, quality):
         raise RuntimeError("Export validation failed; missing or empty files: " + ", ".join(missing))
 
     mesh_objects = [obj for obj in scene.objects if obj.type == "MESH"]
+    ai_scene_report = build_scene_report()
     stats = {
         "objects_total": len(scene.objects),
         "mesh_objects": len(mesh_objects),
@@ -398,6 +400,7 @@ def export_all(scene, out_dir, name, prompt, model_kind, style, quality):
             "units": "Blender units"
         },
         "model_statistics": stats,
+        "ai_scene_report": ai_scene_report,
         "files": {os.path.basename(path): os.path.getsize(path) for path in required},
         "note": "Native mode applies explicit editable Blender bpy operations to the standard Blender startup scene. Template mode uses deterministic procedural geometry."
     }

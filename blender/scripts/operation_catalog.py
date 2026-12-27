@@ -7,6 +7,7 @@ from copy import deepcopy
 
 CATALOG_VERSION = "1.0"
 OPERATIONS = {
+    "assign_ai_ids": {"required": [], "optional": [], "effect": "metadata", "summary": "Assign persistent UUIDs to legacy scene objects that do not yet have an AI object ID."},
     "clear_scene": {"required": [], "optional": [], "effect": "destructive", "summary": "Remove scene objects."},
     "add_primitive": {"required": ["primitive"], "optional": ["name", "location", "rotation_deg", "scale"], "effect": "create", "summary": "Create a native Blender primitive mesh."},
     "add_mesh": {"required": ["vertices", "faces"], "optional": ["name", "location"], "effect": "create", "summary": "Create a mesh from explicit vertices and polygon index lists."},

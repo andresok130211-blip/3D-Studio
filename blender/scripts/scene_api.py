@@ -304,7 +304,7 @@ def apply_operations(spec):
             results.append({"op": action, "assigned": assigned,
                             "total_objects": len(bpy.data.objects)})
 
-        if action == "clear_scene":
+        elif action == "clear_scene":
             bpy.ops.object.select_all(action="SELECT")
             bpy.ops.object.delete(use_global=False)
             results.append({"op": action, "objects_removed": True})

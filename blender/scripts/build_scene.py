@@ -87,6 +87,10 @@ def build_starter_scene(prompt, style, quality):
     floor.data.materials.append(floor_mat)
 
     model_kind, _model_materials = build_model(prompt, style)
+    scene = bpy.context.scene
+    scene["model_type"] = model_kind
+    scene["project_kind"] = "environment_scene" if model_kind.endswith("_scene") else "single_asset"
+    scene["hierarchy_root"] = "Scene Root | " + model_kind
     model_objects = [obj for obj in bpy.context.scene.objects if obj.type == "MESH" and obj != floor]
     minimum, maximum = object_bounds(model_objects)
 

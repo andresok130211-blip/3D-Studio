@@ -32,6 +32,11 @@ PROMPTS = {
 def clear_scene():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
+    # Purge orphaned datablocks so the 64-case smoke test stays memory-bounded.
+    for datablocks in (bpy.data.meshes, bpy.data.curves, bpy.data.materials):
+        for datablock in list(datablocks):
+            if datablock.users == 0:
+                datablocks.remove(datablock)
 
 
 def validate():

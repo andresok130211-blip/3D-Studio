@@ -10,6 +10,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from model_factory import build_model
+from scene_api import apply_operations
 
 
 def arguments():
@@ -21,6 +22,8 @@ def arguments():
     parser.add_argument("--prompt", default="premium technology product")
     parser.add_argument("--style", default="realistic")
     parser.add_argument("--quality", choices=("draft", "high", "ultra"), default="high")
+    parser.add_argument("--project-mode", choices=("template", "native"), default="template")
+    parser.add_argument("--operations-json", default="{}")
     return parser.parse_args(argv)
 
 
@@ -164,6 +167,72 @@ def build_starter_scene(prompt, style, quality):
     model_objects[0].select_set(True)
     bpy.context.view_layer.objects.active = model_objects[0]
     return scene, model_kind
+
+
+def build_native_scene(operations_json, quality):
+    """Start from Blender's normal editable startup scene, then apply native bpy operations."""
+    bpy.ops.wm.read_factory_settings(use_empty=False)
+    scene = bpy.context.scene
+    try:
+        operation_spec = json.loads(operations_json or "{}")
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("Invalid operations JSON: " + str(exc))
+    operation_results = apply_operations(operation_spec)
+
+    geometry = [obj for obj in scene.objects if obj.type in {"MESH", "CURVE", "FONT"}]
+    if not geometry:
+        raise RuntimeError("Native scene has no geometry. Keep the startup cube or add a mesh with add_primitive.")
+    minimum, maximum = object_bounds(geometry)
+    center = (minimum + maximum) * 0.5
+    size = maximum - minimum
+    maximum_dimension = max(size.x, size.y, size.z, 1.0)
+    camera_distance = maximum_dimension * 2.7 + 2.0
+
+    camera = scene.camera
+    if camera is None:
+        bpy.ops.object.camera_add()
+        camera = bpy.context.object
+        camera.name = "Scene Camera"
+    camera.location = center + Vector((camera_distance * 0.72, -camera_distance, camera_distance * 0.58))
+    aim(camera, center)
+    camera.data.lens = 50
+    scene.camera = camera
+
+    if not any(obj.type == "LIGHT" for obj in scene.objects):
+        add_area_light("Studio Key Light", center + Vector((2, -4, 6)) * max(maximum_dimension / 4, 1), 1800, max(4, maximum_dimension), (1.0, 0.92, 0.82), center)
+
+    scene.render.engine = "BLENDER_EEVEE_NEXT" if bpy.app.version >= (4, 2, 0) else "BLENDER_EEVEE"
+    scene.render.resolution_x = 1920
+    scene.render.resolution_y = 1440
+    scene.render.resolution_percentage = {"draft": 60, "high": 85, "ultra": 100}[quality]
+    scene.render.image_settings.file_format = "PNG"
+    scene.view_settings.view_transform = "AgX"
+    scene["project_kind"] = "native_scene"
+    scene["model_type"] = "native_scene"
+    scene["hierarchy_root"] = "Scene Root | native_scene"
+    scene["model_center"] = [center.x, center.y, center.z]
+    scene["model_size"] = [size.x, size.y, size.z]
+    scene["camera_distance"] = camera_distance
+    scene["operation_count"] = len(operation_results)
+
+    root = bpy.data.objects.new("Scene Root | native_scene", None)
+    scene.collection.objects.link(root)
+    root.empty_display_type = "PLAIN_AXES"
+    root.empty_display_size = max(maximum_dimension * 0.08, 0.25)
+    for obj in list(scene.objects):
+        if obj != root:
+            world_matrix = obj.matrix_world.copy()
+            obj.parent = root
+            obj.matrix_world = world_matrix
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in geometry:
+        if obj.name in scene.objects:
+            obj.select_set(True)
+    if geometry:
+        bpy.context.view_layer.objects.active = geometry[0]
+    print("NATIVE BLENDER OPERATIONS APPLIED:", json.dumps(operation_results))
+    return scene, "native_scene"
 
 
 def run_export(operator, filepath, **kwargs):
@@ -311,8 +380,9 @@ def export_all(scene, out_dir, name, prompt, model_kind, style, quality):
         "project": name,
         "prompt": prompt,
         "model_type": model_kind,
-        "project_kind": "environment_scene" if model_kind.endswith("_scene") else "single_asset",
-        "hierarchy_root": "Scene Root | " + model_kind,
+        "project_kind": scene.get("project_kind", "environment_scene" if model_kind.endswith("_scene") else "single_asset"),
+        "hierarchy_root": scene.get("hierarchy_root", "Scene Root | " + model_kind),
+        "operation_count": int(scene.get("operation_count", 0)),
         "style": style,
         "quality": quality,
         "created_utc": datetime.now(timezone.utc).isoformat(),
@@ -329,7 +399,7 @@ def export_all(scene, out_dir, name, prompt, model_kind, style, quality):
         },
         "model_statistics": stats,
         "files": {os.path.basename(path): os.path.getsize(path) for path in required},
-        "note": "Procedural template-based model generated from the supplied text prompt. Complex free-form concepts may need a dedicated AI 3D service."
+        "note": "Native mode applies explicit editable Blender bpy operations to the standard Blender startup scene. Template mode uses deterministic procedural geometry."
     }
     with open(base + "_metadata.json", "w", encoding="utf-8") as handle:
         json.dump(metadata, handle, indent=2)
@@ -338,7 +408,10 @@ def export_all(scene, out_dir, name, prompt, model_kind, style, quality):
 def main():
     args = arguments()
     safe_name = re.sub(r"[^A-Za-z0-9_-]", "", args.name) or "3d-project"
-    scene, model_kind = build_starter_scene(args.prompt, args.style, args.quality)
+    if args.project_mode == "native":
+        scene, model_kind = build_native_scene(args.operations_json, args.quality)
+    else:
+        scene, model_kind = build_starter_scene(args.prompt, args.style, args.quality)
     export_all(scene, os.path.abspath(args.output_dir), safe_name, args.prompt, model_kind, args.style, args.quality)
 
 

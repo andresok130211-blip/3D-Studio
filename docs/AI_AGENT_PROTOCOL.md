@@ -161,3 +161,14 @@ Example material graph edit:
 ```
 
 Node creation and linking use Blender's native node API. The operation validates node namespaces, socket existence, numeric finiteness, and socket compatibility. Agents should inspect the graph again after editing and render a preview to validate visual behavior.
+
+## Advanced mesh topology operations
+
+The native mesh_edit action family also supports:
+
+- bridge_edge_loops: connect disconnected boundary loops through Blender's BMesh bridge operator. Supply edge indices from the current mesh snapshot; inspect again after topology operations because indices may change.
+- bisect_plane: cut mesh geometry with a plane described by plane_co and plane_no. Optional clear_inner and clear_outer remove one side; by default both sides are preserved.
+- recalc_normals: recalculate face winding consistently for the complete mesh or supplied face indices.
+- flip_normals: reverse winding for the complete mesh or supplied face indices.
+
+These are native editable mesh operations implemented through BMesh, not pre-rendered geometry. The assign_ai_ids operation is also implemented by the executor and can safely be repeated: it adds identifiers only to objects that do not already have them. Obtain edge and face indices from a fresh scene inspection before sending topology edits.

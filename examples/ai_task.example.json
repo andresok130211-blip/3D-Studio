@@ -1,6 +1,7 @@
 {
   "schema_version": "1.0",
   "task_id": "create-product-blockout-001",
+  "approved_effects": ["destructive"],
   "task": "Create a simple editable product blockout with a beveled body and a camera-ready scene.",
   "operations": {
     "operations": [

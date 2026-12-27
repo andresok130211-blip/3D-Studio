@@ -28,7 +28,7 @@ from operation_catalog import get_operation_catalog
 catalog = get_operation_catalog()
 ```
 
-The catalog declares operation names, required and optional arguments, side-effect classes, and a batch contract. The executor remains `scene_api.apply_operations(spec)`.
+The catalog declares operation names, required and optional arguments, side-effect classes, and a batch contract. The `mesh_edit` operation exposes native BMesh topology tools: bevel selected edges, inset selected faces, extrude selected face regions by an explicit offset, and dissolve selected vertices. The executor remains `scene_api.apply_operations(spec)`.
 
 Preflight example:
 
@@ -44,6 +44,17 @@ if not result["valid"]:
 ```
 
 This first preflight layer checks operation names and required keys only. It does not replace Blender runtime validation, file permission checks, path sandboxing, or scene-specific validation.
+
+## Node graph inspection contract
+
+Import `blender/scripts/node_graph_introspection.py` and call:
+
+```python
+from node_graph_introspection import build_node_graph_report
+graphs = build_node_graph_report()
+```
+
+This read-only report inventories material, world, compositor, and Geometry Nodes graphs, including nodes, sockets, defaults, and links. Export metadata includes both the scene snapshot and node graph inventory.
 
 ## Scene inspection contract
 

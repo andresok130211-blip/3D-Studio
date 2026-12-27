@@ -494,9 +494,9 @@ def build_model(prompt, style):
     BUILDERS[kind](materials)
 
     # Keep all pieces together in the Blender Outliner as one editable asset/scene.
-    bpy.ops.object.empty_add(type="PLAIN_AXES", location=(0, 0, 0))
-    root = bpy.context.object
-    root.name = "Scene Root | " + kind
+    root = bpy.data.objects.new("Scene Root | " + kind, None)
+    bpy.context.scene.collection.objects.link(root)
+    root.empty_display_type = "PLAIN_AXES"
     root.empty_display_size = 0.65
     for obj in bpy.context.scene.objects:
         if obj.as_pointer() not in existing and obj != root and obj.type == "MESH":

@@ -24,7 +24,7 @@ jobs:
       - name: Install Blender and headless libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-numpy libegl1 libgl1 libxrender1 libxext6 libxi6 libxfixes3
+          sudo apt-get install -y blender python3-numpy python3-jsonschema libegl1 libgl1 libxrender1 libxext6 libxi6 libxfixes3
           export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
           blender --version
           blender --background --python-expr "import bpy; print('Blender Python ready:', bpy.app.version_string)"
@@ -41,6 +41,21 @@ jobs:
       - name: Validate AI task execution and acceptance checks
         run: |
           blender --background --factory-startup --python-exit-code 1 --python blender/scripts/validate_ai_task_runner.py
+
+      - name: Validate portable AI task schema and example
+        run: |
+          python3 - <<'PY'
+          import json
+          from jsonschema import Draft202012Validator
+
+          with open("blender/schemas/ai_task.schema.json", encoding="utf-8") as handle:
+              schema = json.load(handle)
+          with open("examples/ai_task.example.json", encoding="utf-8") as handle:
+              task = json.load(handle)
+          Draft202012Validator.check_schema(schema)
+          Draft202012Validator(schema).validate(task)
+          print("AI TASK SCHEMA AND EXAMPLE VALIDATED")
+          PY
 
       - name: Validate AI operation discovery contract
         run: |

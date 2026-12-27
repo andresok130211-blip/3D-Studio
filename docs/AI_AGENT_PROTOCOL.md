@@ -186,3 +186,6 @@ blender --background --quiet project.blend --python blender/scripts/ai_bridge.py
 The response contains bounded, paged vertex coordinates, edge-to-vertex indices, face vertex lists, local face normals, material indices, and the object's world matrix. Use --vertex-start, --edge-start, and --face-start to page each table independently. Coordinates and plane cuts use object-local space. Topology indices are snapshot-specific and must be refreshed after any topology-changing operation.
 
 The geometry command reads the base mesh datablock and does not apply modifiers or alter the scene. The maximum page size is 10,000 elements per topology table.
+## Stale mesh snapshot protection
+
+The geometry inspection response includes a SHA-256 mesh_fingerprint calculated from base-mesh vertex coordinates and connectivity. Include that value as expected_mesh_fingerprint in mesh_edit operations. If the mesh has changed since inspection, the executor rejects the edit before applying it. Each successful topology edit returns a new mesh_fingerprint; edge, vertex, and face indices must still be re-read because their numbering may change. The fingerprint is an edit-staleness guard, not a digital signature or security boundary.

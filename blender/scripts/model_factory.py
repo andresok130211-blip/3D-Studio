@@ -463,7 +463,7 @@ def build_industrial_scene(m):
         cylinder("Process pipe", (2.3, 2.0, z), 0.09, 5.4, env["metal"], (0, math.pi / 2, 0))
     for x in (-7.0, -4.0, -1.0, 2.0, 5.0, 8.0):
         add_street_lamp(x, -7.2, m, 2.7)
-    place_builder(build_car, m, (5.8, -5.8, 0.20), 0.52, math.pi / 2)
+    place_builder(build_car, m, (5.8, -5.8, 0.20), 0.52, 0.0)
 
 
 

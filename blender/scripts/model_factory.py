@@ -288,7 +288,8 @@ def build_wind_turbine(m):
     cylinder("Rotor hub", (0, -0.02, 3.18), 0.20, 0.32, m["accent"], (math.pi / 2, 0, 0))
     cube("Nacelle housing", (0, -0.25, 3.18), (0.72, 0.38, 0.34), m["body"], 0.12)
     for angle in (0, 2 * math.pi / 3, 4 * math.pi / 3):
-        blade = cube("Rotor blade", (0, -0.48, 3.92), (0.12, 0.10, 1.48), m["light"], 0.055)
+        blade_location = (math.sin(angle) * 0.74, -0.48, 3.18 + math.cos(angle) * 0.74)
+        blade = cube("Rotor blade", blade_location, (0.12, 0.10, 1.48), m["light"], 0.055)
         blade.rotation_euler[1] = angle
     cylinder("Tower base flange", (0, 0, 0.12), 0.27, 0.12, m["accent"])
 

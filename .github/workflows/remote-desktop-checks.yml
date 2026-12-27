@@ -1,0 +1,33 @@
+name: Remote Blender Desktop Checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "remote-desktop/**"
+      - ".github/workflows/remote-desktop-checks.yml"
+  pull_request:
+    paths:
+      - "remote-desktop/**"
+      - ".github/workflows/remote-desktop-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate shell script
+        run: bash -n remote-desktop/start-desktop.sh
+      - name: Validate Docker Compose configuration
+        run: |
+          cp remote-desktop/.env.example remote-desktop/.env
+          sed -i 's|blender.example.com|localhost|' remote-desktop/.env
+          sed -i "s|\$2a\$14\$REPLACE_WITH_CADDY_HASH|\$2a\$14\$testhash|" remote-desktop/.env
+          docker compose --env-file remote-desktop/.env -f remote-desktop/docker-compose.yml config --quiet
+          rm remote-desktop/.env
+      - name: Build remote desktop image
+        run: docker build --pull -t cloud-3d-studio-desktop:ci remote-desktop

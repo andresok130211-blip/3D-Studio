@@ -1,0 +1,128 @@
+"""Deterministic AI task executor around the real Blender scene API.
+
+The LLM/agent plans JSON. This module performs static preflight, executes the
+native bpy operations, checks measurable acceptance criteria, and emits a
+machine-readable before/after report. It does not pretend to be the LLM.
+"""
+import json
+import os
+import sys
+from datetime import datetime, timezone
+
+import bpy
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from operation_catalog import validate_operation_batch
+from scene_api import apply_operations
+from scene_introspection import build_scene_report
+
+TASK_SCHEMA_VERSION = "1.0"
+
+
+def _verify(report, criteria):
+    errors = []
+    scene = report["scene"]
+    objects = {item["name"]: item for item in report["objects"]}
+
+    for name in criteria.get("required_objects", []):
+        if name not in objects:
+            errors.append({"criterion": "required_objects", "object": name, "error": "Object is missing"})
+
+    for name, expected_type in criteria.get("object_types", {}).items():
+        item = objects.get(name)
+        if item is None:
+            errors.append({"criterion": "object_types", "object": name, "error": "Object is missing"})
+        elif item["type"] != expected_type:
+            errors.append({"criterion": "object_types", "object": name,
+                           "expected": expected_type, "actual": item["type"]})
+
+    minimum_objects = int(criteria.get("min_object_count", 0))
+    if scene["object_count"] < minimum_objects:
+        errors.append({"criterion": "min_object_count", "expected": minimum_objects,
+                       "actual": scene["object_count"]})
+
+    minimum_meshes = int(criteria.get("min_mesh_count", 0))
+    actual_meshes = sum(1 for item in objects.values() if item["type"] == "MESH")
+    if actual_meshes < minimum_meshes:
+        errors.append({"criterion": "min_mesh_count", "expected": minimum_meshes,
+                       "actual": actual_meshes})
+
+    minimum_faces = criteria.get("minimum_faces", {})
+    for name, expected in minimum_faces.items():
+        item = objects.get(name)
+        actual = item.get("mesh", {}).get("faces", 0) if item else 0
+        if actual < int(expected):
+            errors.append({"criterion": "minimum_faces", "object": name,
+                           "expected": int(expected), "actual": actual})
+
+    forbidden_diagnostics = set(criteria.get("forbid_diagnostics", []))
+    for diagnostic in report["diagnostics"]:
+        if diagnostic.get("code") in forbidden_diagnostics:
+            errors.append({"criterion": "forbid_diagnostics", "diagnostic": diagnostic})
+
+    if criteria.get("require_camera", False) and not scene["active_camera"]:
+        errors.append({"criterion": "require_camera", "error": "No active camera"})
+    if criteria.get("require_light", False) and not any(item["type"] == "LIGHT" for item in objects.values()):
+        errors.append({"criterion": "require_light", "error": "No light object found"})
+
+    return {"passed": not errors, "checks": len(criteria), "errors": errors}
+
+
+def run_ai_task(task):
+    """Run one task envelope against the current Blender scene."""
+    if not isinstance(task, dict):
+        raise ValueError("AI task must be a JSON object")
+    if task.get("schema_version", TASK_SCHEMA_VERSION) != TASK_SCHEMA_VERSION:
+        raise ValueError("Unsupported AI task schema version")
+    operations = task.get("operations", {"operations": []})
+    preflight = validate_operation_batch(operations)
+    if not preflight["valid"]:
+        raise ValueError("AI task preflight failed: " + json.dumps(preflight["errors"]))
+
+    task_id = str(task.get("task_id", "blender-task"))[:100]
+    acceptance = task.get("acceptance", {})
+    if not isinstance(acceptance, dict):
+        raise ValueError("acceptance must be an object")
+
+    before = build_scene_report()
+    execution = apply_operations(operations)
+    after = build_scene_report()
+    verification = _verify(after, acceptance)
+
+    result = {
+        "schema_version": TASK_SCHEMA_VERSION,
+        "report_kind": "blender_ai_task_result",
+        "task_id": task_id,
+        "status": "verified" if verification["passed"] else "verification_failed",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "blender_version": bpy.app.version_string,
+        "preflight": preflight,
+        "execution": {"status": "completed", "operation_count": len(execution), "results": execution},
+        "verification": verification,
+        "scene_before": {
+            "object_count": before["scene"]["object_count"],
+            "active_camera": before["scene"]["active_camera"],
+        },
+        "scene_after": {
+            "object_count": after["scene"]["object_count"],
+            "active_camera": after["scene"]["active_camera"],
+            "diagnostics": after["diagnostics"],
+        },
+    }
+    json.dumps(result, allow_nan=False)
+    bpy.context.scene["ai_task_result_json"] = json.dumps(result, ensure_ascii=False, allow_nan=False)
+    if not verification["passed"]:
+        raise RuntimeError("AI task did not meet acceptance criteria: " + json.dumps(verification["errors"]))
+    return result
+
+
+def main():
+    task_path = os.environ.get("AI_TASK_FILE", "ai_task.json")
+    with open(task_path, "r", encoding="utf-8") as handle:
+        task = json.load(handle)
+    result = run_ai_task(task)
+    print("AI TASK VERIFIED:", json.dumps(result, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

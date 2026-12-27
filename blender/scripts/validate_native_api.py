@@ -12,6 +12,9 @@ def main():
     result = apply_operations({
         "operations": [
             {"op": "clear_scene"},
+            {"op": "add_mesh", "name": "Custom Pyramid", "vertices": [[-1,-1,0],[1,-1,0],[1,1,0],[-1,1,0],[0,0,2]], "faces": [[0,1,2,3],[0,1,4],[1,2,4],[2,3,4],[3,0,4]]},
+            {"op": "set_mesh_vertices", "object": "Custom Pyramid", "vertices": [{"index": 4, "co": [0,0,2.5]}]},
+            {"op": "add_curve", "name": "Guide Curve", "points": [[0,0,0],[1,1,1],[2,0,1]], "bevel_depth": 0.04},
             {"op": "add_primitive", "primitive": "CUBE", "name": "Test Cube", "location": [0, 0, 0]},
             {"op": "transform", "object": "Test Cube", "location": [1, 2, 3], "rotation_deg": [0, 0, 45], "scale": [2, 1, 1]},
             {"op": "duplicate", "object": "Test Cube", "new_name": "Cube Copy", "offset": [3, 0, 0]},
@@ -33,7 +36,11 @@ def main():
             {"op": "set_render", "engine": "BLENDER_EEVEE", "resolution_x": 640, "resolution_y": 480, "percentage": 50, "samples": 16}
         ]
     })
-    assert len(result) == 20, len(result)
+    assert len(result) == 23, len(result)
+    assert bpy.data.objects.get("Custom Pyramid") is not None
+    assert len(bpy.data.objects["Custom Pyramid"].data.vertices) == 5
+    assert bpy.data.objects["Custom Pyramid"].data.vertices[4].co.z == 2.5
+    assert bpy.data.objects.get("Guide Curve") is not None
     assert bpy.data.objects.get("Test Cube") is not None
     assert bpy.data.objects.get("Cube Copy") is not None
     assert bpy.data.objects.get("Test Sphere") is not None

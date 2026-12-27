@@ -75,6 +75,7 @@ jobs:
         run: |
           mkdir -p output
           export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
+          python3 -m py_compile blender/scripts/model_factory.py blender/scripts/build_scene.py
           blender --background --factory-startup --python-exit-code 1 --python blender/scripts/build_scene.py -- --output-dir output --name "${{ steps.names.outputs.value }}" --prompt "$MODEL_PROMPT" --style "$MODEL_STYLE" --quality "$MODEL_QUALITY"
 
       - name: Upload project files

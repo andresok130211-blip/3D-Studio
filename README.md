@@ -17,9 +17,17 @@ A phone-first, GitHub Actions-powered Blender pipeline. No desktop computer is r
 3. Start the workflow.
 4. Open the completed run and download the **3d-studio-output** artifact.
 
-## Creating a custom scene
+## Generate a model from a text prompt
 
-Edit `blender/scripts/build_scene.py`. ChatGPT can prepare complete Blender Python scenes and update this file through the connected GitHub integration. The current starter scene is a presentation-quality editable sample; it is not a model generator for arbitrary prompts yet.
+Open **Actions → Cloud 3D Studio → Run workflow** and provide:
+
+- **Prompt:** describe the object in English or Russian (for example, "Airbus passenger aircraft", "modern airport terminal", "sports car", "yacht", "pine tree", or "premium technology device").
+- **Style:** realistic, colorful, minimal, or industrial.
+- **Quality:** draft, high, or ultra. Higher settings increase render time.
+
+The current prompt engine is a deterministic procedural template generator. It recognizes six model families (aircraft, buildings, cars, ships, trees, and generic products), builds editable mesh parts, and applies a selected material palette. It is a real first step toward prompt-based modelling, but it does **not** yet understand every arbitrary object or create free-form geometry from natural language. For unusual concepts, a dedicated AI 3D service or a new Blender template will be needed.
+
+The model factory lives in `blender/scripts/model_factory.py`; the scene, lighting, previews and exports are orchestrated by `blender/scripts/build_scene.py`. ChatGPT can add templates and improve the geometry without requiring a desktop computer.
 
 ## Quality and performance
 

@@ -6,7 +6,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     BLENDER_USER=blender
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    blender xvfb x11vnc openbox novnc websockify dbus-x11 \
+    blender xvfb x11vnc openbox novnc websockify dbus-x11 x11-utils \
     fonts-dejavu fonts-liberation ca-certificates tini \
     python3 python3-numpy libegl1 libgl1 libxrender1 libxext6 libxi6 libxfixes3 \
     && useradd --create-home --shell /bin/bash ${BLENDER_USER} \

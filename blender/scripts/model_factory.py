@@ -26,6 +26,9 @@ def cube(name, location, scale, material, bevel=0.0):
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     obj.data.materials.append(material)
     if bevel:
+        # Blender 4.0 uses Auto Smooth to enable weighted-normal shading.
+        if hasattr(obj.data, "use_auto_smooth"):
+            obj.data.use_auto_smooth = True
         mod = obj.modifiers.new("Soft manufactured edges", "BEVEL")
         mod.width = bevel
         mod.segments = 3

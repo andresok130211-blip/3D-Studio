@@ -65,8 +65,6 @@ def apply_node_graph_operations(spec):
     """Apply bounded node graph edits using Blender's native node API."""
     tree = _tree(spec.get("owner_kind"), spec.get("owner_name"), spec.get("tree_type"))
     operations = spec.get("operations")
-    if operations is None:
-        operations = [spec]
     if not isinstance(operations, list) or not operations or len(operations) > MAX_NODE_OPS:
         raise ValueError("Node graph operations must contain 1-100 operations")
     results = []
@@ -110,13 +108,6 @@ def apply_node_graph_operations(spec):
             results.append({"action": action, "from_node": source.name,
                             "from_socket": output.name, "to_node": target.name,
                             "to_socket": input_socket.name})
-        elif action == "remove_node":
-            node = tree.nodes.get(str(item.get("node_name", "")))
-            if node is None:
-                raise ValueError("Node not found: " + str(item.get("node_name")))
-            removed = node.name
-            tree.nodes.remove(node)
-            results.append({"action": action, "node_name": removed})
         else:
             raise ValueError("Unsupported node graph action: " + action)
     return {"owner_kind": str(spec["owner_kind"]).upper(),

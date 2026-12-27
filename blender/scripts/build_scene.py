@@ -127,31 +127,45 @@ def export_obj(filepath):
 
 
 def export_stl(filepath):
-    # Blender 4.0 on Ubuntu may ship the STL add-on without registering it.
-    # Try the built-in operator, then explicitly enable the bundled legacy add-on.
+    # STL contains mesh geometry only. Exclude cameras and lights explicitly.
+    view_layer = bpy.context.view_layer
+    previous_active = view_layer.objects.active
+    previous_selection = list(bpy.context.selected_objects)
+    mesh_objects = [obj for obj in view_layer.objects if obj.type == "MESH"]
     try:
-        result = bpy.ops.wm.stl_export(filepath=filepath, export_selected_objects=False)
-        if "FINISHED" in result and os.path.isfile(filepath) and os.path.getsize(filepath) > 0:
-            return
-    except Exception as exc:
-        print("Built-in STL exporter unavailable; trying bundled add-on:", exc)
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in mesh_objects:
+            obj.select_set(True)
+        if mesh_objects:
+            view_layer.objects.active = mesh_objects[0]
 
-    try:
-        bpy.ops.preferences.addon_enable(module="io_mesh_stl")
-    except Exception as exc:
-        print("Could not enable io_mesh_stl add-on:", exc)
+        try:
+            result = bpy.ops.wm.stl_export(filepath=filepath, export_selected_objects=True)
+            if "FINISHED" in result and os.path.isfile(filepath) and os.path.getsize(filepath) > 0:
+                return
+        except Exception as exc:
+            print("Built-in STL exporter unavailable; trying bundled add-on:", exc)
 
-    try:
-        result = bpy.ops.export_mesh.stl(filepath=filepath, use_selection=False)
-        if "FINISHED" in result and os.path.isfile(filepath) and os.path.getsize(filepath) > 0:
-            return
-    except Exception as exc:
-        print("Legacy STL exporter unavailable:", exc)
+        try:
+            bpy.ops.preferences.addon_enable(module="io_mesh_stl")
+        except Exception as exc:
+            print("Could not enable io_mesh_stl add-on:", exc)
 
-    raise RuntimeError(
-        "STL export failed: neither Blender's built-in operator nor io_mesh_stl "
-        "could create a non-empty STL file."
-    )
+        try:
+            result = bpy.ops.export_mesh.stl(filepath=filepath, use_selection=True)
+            if "FINISHED" in result and os.path.isfile(filepath) and os.path.getsize(filepath) > 0:
+                return
+        except Exception as exc:
+            print("Legacy STL exporter unavailable:", exc)
+
+        raise RuntimeError("STL export failed: no available exporter created a non-empty mesh-only STL file.")
+    finally:
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in previous_selection:
+            if obj.name in view_layer.objects:
+                obj.select_set(True)
+        if previous_active and previous_active.name in view_layer.objects:
+            view_layer.objects.active = previous_active
 
 
 def export_all(scene, out_dir, name):

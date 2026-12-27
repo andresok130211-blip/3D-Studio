@@ -108,7 +108,7 @@ jobs:
         run: |
           export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
           mkdir -p /tmp/native-blender-smoke
-          OPS='{"operations":[{"op":"clear_scene"},{"op":"add_primitive","primitive":"CUBE","name":"Test Building","location":[0,0,1],"scale":[3,2,2]},{"op":"add_modifier","object":"Test Building","modifier":"BEVEL","name":"Facade Bevel","settings":{"width":0.06,"segments":3}},{"op":"set_material","object":"Test Building","name":"Facade Material","color":[0.2,0.35,0.5,1],"metallic":0.2,"roughness":0.35},{"op":"keyframe","object":"Test Building","frame":1,"location":[0,0,1]},{"op":"keyframe","object":"Test Building","frame":48,"rotation_deg":[0,0,360]}]}'
+          OPS='{"approved_effects":["destructive"],"operations":[{"op":"clear_scene"},{"op":"add_primitive","primitive":"CUBE","name":"Test Building","location":[0,0,1],"scale":[3,2,2]},{"op":"add_modifier","object":"Test Building","modifier":"BEVEL","name":"Facade Bevel","settings":{"width":0.06,"segments":3}},{"op":"set_material","object":"Test Building","name":"Facade Material","color":[0.2,0.35,0.5,1],"metallic":0.2,"roughness":0.35},{"op":"keyframe","object":"Test Building","frame":1,"location":[0,0,1]},{"op":"keyframe","object":"Test Building","frame":48,"rotation_deg":[0,0,360]}]}'
           blender --background --factory-startup --python-exit-code 1 --python blender/scripts/build_scene.py -- --project-mode native --operations-json "$OPS" --output-dir /tmp/native-blender-smoke --name native-scene-check --quality draft
           python3 - <<'PY'
           import json

@@ -96,6 +96,9 @@ def detect_type(prompt):
         "drone": ("дрон", "квадрокоптер", "беспилот", "drone", "quadcopter", "uav"),
         "furniture": ("стул", "кресл", "диван", "мебел", "chair", "sofa", "furniture", "desk", "стол"),
         "robot": ("робот", "андроид", "robot", "android", "mech"),
+        "train": ("поезд", "локомотив", "вагон", "train", "locomotive", "railway"),
+        "rocket": ("ракета", "космический корабль", "rocket", "spacecraft"),
+        "wind_turbine": ("ветряк", "ветрогенератор", "ветряная турбина", "wind turbine", "turbine"),
         "product": ("телефон", "гаджет", "продукт", "product", "phone", "speaker", "device"),
     }
     for kind, words in groups.items():
@@ -248,6 +251,49 @@ def build_product(m):
         cube("Control detail", (x, 0.55, 0.91), (0.12, 0.12, 0.045), m["accent"], 0.018)
 
 
+def build_train(m):
+    # Multi-car passenger train with readable glazing, bogies and front lights.
+    for index, x in enumerate((-2.15, 0.0, 2.15)):
+        cube("Passenger carriage %02d" % (index + 1), (x, 0, 0.92), (2.05, 1.12, 0.92), m["body"], 0.22)
+        cube("Carriage roof %02d" % (index + 1), (x, 0, 1.40), (1.78, 1.02, 0.12), m["accent"], 0.06)
+        for wx in (-0.72, -0.24, 0.24, 0.72):
+            cube("Passenger window", (x + wx, -0.568, 1.12), (0.30, 0.025, 0.30), m["glass"], 0.045)
+        for wx in (-0.62, 0.62):
+            for y in (-0.48, 0.48):
+                cylinder("Train wheel", (x + wx, y, 0.36), 0.25, 0.13, m["dark"], (math.pi / 2, 0, 0))
+                cylinder("Wheel hub", (x + wx, y * 1.02, 0.36), 0.12, 0.14, m["light"], (math.pi / 2, 0, 0))
+    cube("Locomotive nose", (-3.22, 0, 0.82), (0.28, 0.92, 0.66), m["accent"], 0.12)
+    for y in (-0.28, 0.28):
+        sphere("Headlight", (-3.37, y, 0.90), (0.06, 0.09, 0.09), m["light"])
+    cube("Front windshield", (-3.23, -0.48, 1.24), (0.035, 0.66, 0.32), m["glass"], 0.025)
+
+
+def build_rocket(m):
+    # Upright launch vehicle with nose cone, segmented tank, fins and engine bells.
+    cylinder("Rocket main tank", (0, 0, 1.45), 0.48, 2.25, m["body"], vertices=64)
+    cone("Rocket nose cone", (0, 0, 2.82), 0.48, 0.025, 0.62, m["accent"])
+    cylinder("Interstage ring", (0, 0, 0.32), 0.51, 0.16, m["accent"])
+    for z in (0.68, 1.35, 2.02):
+        torus("Tank seam", (0, 0, z), 0.482, 0.018, m["light"])
+    for angle in (0, math.pi / 2, math.pi, 3 * math.pi / 2):
+        fin = cube("Rocket stabilizer fin", (math.cos(angle) * 0.48, math.sin(angle) * 0.48, 0.28), (0.52, 0.10, 0.58), m["accent"], 0.035)
+        fin.rotation_euler[2] = angle
+    for x in (-0.20, 0.0, 0.20):
+        cylinder("Rocket engine bell", (x, 0, 0.02), 0.105, 0.38, m["dark"], vertices=32)
+
+
+def build_wind_turbine(m):
+    # Utility-scale wind turbine with tapered tower, nacelle and three blades.
+    cone("Tapered turbine tower", (0, 0, 1.55), 0.18, 0.085, 3.1, m["light"])
+    cylinder("Rotor hub", (0, -0.02, 3.18), 0.20, 0.32, m["accent"], (math.pi / 2, 0, 0))
+    cube("Nacelle housing", (0, -0.25, 3.18), (0.72, 0.38, 0.34), m["body"], 0.12)
+    for angle in (0, 2 * math.pi / 3, 4 * math.pi / 3):
+        blade = cube("Rotor blade", (0, -0.48, 3.92), (0.12, 0.10, 1.48), m["light"], 0.055)
+        blade.rotation_euler[1] = angle
+    cylinder("Tower base flange", (0, 0, 0.12), 0.27, 0.12, m["accent"])
+
+
+
 BUILDERS = {
     "aircraft": build_aircraft,
     "building": build_building,
@@ -257,6 +303,9 @@ BUILDERS = {
     "drone": build_drone,
     "furniture": build_furniture,
     "robot": build_robot,
+    "train": build_train,
+    "rocket": build_rocket,
+    "wind_turbine": build_wind_turbine,
     "product": build_product,
 }
 

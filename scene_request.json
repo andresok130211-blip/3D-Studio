@@ -1,0 +1,10 @@
+{
+  "output_name": "blender-native-starter",
+  "project_mode": "native",
+  "prompt": "Native Blender startup scene",
+  "style": "realistic",
+  "quality": "high",
+  "operations": {
+    "operations": []
+  }
+}

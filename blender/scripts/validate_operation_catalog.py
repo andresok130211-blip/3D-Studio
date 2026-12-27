@@ -12,11 +12,13 @@ def main():
     assert catalog["kind"] == "blender_operation_catalog"
     assert "add_mesh" in catalog["operations"]
     assert "import_model" in catalog["operations"]
+    assert "mesh_edit" in catalog["operations"]
     json.dumps(catalog, allow_nan=False)
 
     valid = validate_operation_batch({"operations": [
         {"op": "add_mesh", "vertices": [], "faces": []},
         {"op": "transform", "object": "Cube", "location": [0, 0, 0]},
+        {"op": "mesh_edit", "object": "Cube", "action": "inset_faces", "indices": [0]},
     ]})
     assert valid["valid"], valid
 

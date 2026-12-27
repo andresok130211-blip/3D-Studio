@@ -1,0 +1,81 @@
+"""Portable JSON bridge for any AI agent controlling a real Blender process.
+
+Run with:
+  blender --background project.blend --python ai_bridge.py -- inspect
+  blender --background project.blend --python ai_bridge.py -- catalog
+  blender --background project.blend --python ai_bridge.py -- run --task-file task.json
+
+The bridge uses stdout for one JSON response and never starts a network listener.
+"""
+import argparse
+import json
+import os
+import sys
+from datetime import datetime, timezone
+
+import bpy
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from operation_catalog import get_operation_catalog
+from scene_introspection import build_scene_report
+from node_graph_introspection import build_node_graph_report
+from ai_task_runner import run_ai_task
+
+
+def build_inspection_payload():
+    return {
+        "protocol_version": "1.0",
+        "kind": "blender_ai_inspection",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "scene": build_scene_report(),
+        "node_graphs": build_node_graph_report(),
+        "operation_catalog": get_operation_catalog(),
+    }
+
+
+def execute_task_file(task_file):
+    with open(task_file, "r", encoding="utf-8") as handle:
+        task = json.load(handle)
+    return run_ai_task(task)
+
+
+def _arguments():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser(description="JSON bridge for AI agents operating Blender")
+    parser.add_argument("command", choices=("inspect", "catalog", "run"))
+    parser.add_argument("--task-file", default="ai_task.json")
+    parser.add_argument("--output-file", default="")
+    return parser.parse_args(argv)
+
+
+def main():
+    args = _arguments()
+    try:
+        if args.command == "inspect":
+            response = build_inspection_payload()
+        elif args.command == "catalog":
+            response = {
+                "protocol_version": "1.0",
+                "kind": "blender_ai_operation_catalog",
+                "operation_catalog": get_operation_catalog(),
+            }
+        else:
+            response = execute_task_file(args.task_file)
+        response = {"status": "success", "data": response}
+    except Exception as exc:
+        response = {
+            "status": "error",
+            "error": {"type": type(exc).__name__, "message": str(exc)},
+        }
+        print(json.dumps(response, ensure_ascii=False, allow_nan=False))
+        raise SystemExit(1)
+
+    encoded = json.dumps(response, ensure_ascii=False, allow_nan=False)
+    if args.output_file:
+        with open(args.output_file, "w", encoding="utf-8") as handle:
+            handle.write(encoded + "\n")
+    print(encoded)
+
+
+if __name__ == "__main__":
+    main()

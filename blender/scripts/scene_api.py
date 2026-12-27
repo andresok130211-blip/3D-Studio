@@ -129,7 +129,12 @@ def apply_operations(spec):
             raise ValueError("Operation %d must be an object" % index)
         action = str(op.get("op", "")).lower()
 
-        if action == "add_primitive":
+        if action == "clear_scene":
+            bpy.ops.object.select_all(action="SELECT")
+            bpy.ops.object.delete(use_global=False)
+            results.append({"op": action, "objects_removed": True})
+
+        elif action == "add_primitive":
             obj = _add_primitive(op)
             results.append({"op": action, "object": obj.name})
 
@@ -181,10 +186,62 @@ def apply_operations(spec):
             modifier = obj.modifiers.get(str(op.get("name", "")))
             if modifier is None:
                 raise ValueError("Modifier not found on %s: %s" % (obj.name, op.get("name")))
+            bpy.ops.object.select_all(action="DESELECT")
             bpy.context.view_layer.objects.active = obj
             obj.select_set(True)
             bpy.ops.object.modifier_apply(modifier=modifier.name)
             results.append({"op": action, "object": obj.name})
+
+        elif action == "create_collection":
+            name = str(op.get("name", "Collection"))[:80]
+            collection = bpy.data.collections.get(name)
+            if collection is None:
+                collection = bpy.data.collections.new(name)
+                bpy.context.scene.collection.children.link(collection)
+            results.append({"op": action, "collection": collection.name})
+
+        elif action == "move_to_collection":
+            obj = _object(op.get("object"))
+            collection = bpy.data.collections.get(str(op.get("collection", "")))
+            if collection is None:
+                raise ValueError("Collection not found: " + str(op.get("collection")))
+            for old in list(obj.users_collection):
+                old.objects.unlink(obj)
+            collection.objects.link(obj)
+            results.append({"op": action, "object": obj.name, "collection": collection.name})
+
+        elif action == "set_origin":
+            obj = _object(op.get("object"))
+            bpy.ops.object.select_all(action="DESELECT")
+            obj.select_set(True)
+            bpy.context.view_layer.objects.active = obj
+            mode = str(op.get("mode", "ORIGIN_GEOMETRY")).upper()
+            if mode not in {"ORIGIN_GEOMETRY", "ORIGIN_CURSOR", "ORIGIN_CENTER_OF_MASS", "ORIGIN_CENTER_OF_VOLUME"}:
+                raise ValueError("Unsupported origin mode: " + mode)
+            bpy.ops.object.origin_set(type=mode, center="MEDIAN")
+            results.append({"op": action, "object": obj.name, "mode": mode})
+
+        elif action == "import_model":
+            path = str(op.get("filepath", ""))
+            extension = path.lower().rsplit(".", 1)[-1] if "." in path else ""
+            if extension == "glb" or extension == "gltf":
+                bpy.ops.import_scene.gltf(filepath=path)
+            elif extension == "fbx":
+                bpy.ops.import_scene.fbx(filepath=path)
+            elif extension == "obj":
+                if hasattr(bpy.ops.wm, "obj_import"):
+                    bpy.ops.wm.obj_import(filepath=path)
+                else:
+                    bpy.ops.import_scene.obj(filepath=path)
+            elif extension == "stl":
+                if hasattr(bpy.ops.wm, "stl_import"):
+                    bpy.ops.wm.stl_import(filepath=path)
+                else:
+                    bpy.ops.import_mesh.stl(filepath=path)
+            else:
+                raise ValueError("Supported import formats: GLB, glTF, FBX, OBJ, STL")
+            imported = [obj.name for obj in bpy.context.selected_objects]
+            results.append({"op": action, "objects": imported})
 
         elif action == "set_material":
             obj = _object(op.get("object"))

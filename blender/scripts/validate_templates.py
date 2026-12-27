@@ -10,6 +10,10 @@ from model_factory import BUILDERS, build_model
 
 STYLES = ("realistic", "colorful", "minimal", "industrial")
 PROMPTS = {
+    "airport_scene": "complete airport scene",
+    "city_scene": "city block with streets",
+    "harbor_scene": "seaport harbor scene",
+    "industrial_scene": "factory complex",
     "aircraft": "passenger airplane",
     "building": "airport terminal building",
     "car": "modern car",
@@ -44,6 +48,15 @@ def validate():
             meshes = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
             if not meshes:
                 raise RuntimeError("%s / %s created no mesh objects" % (expected_kind, style))
+            minimum_meshes = 20 if expected_kind.endswith("_scene") else 1
+            if len(meshes) < minimum_meshes:
+                raise RuntimeError(
+                    "%s / %s is too simple: expected at least %s mesh objects, got %s"
+                    % (expected_kind, style, minimum_meshes, len(meshes))
+                )
+            roots = [obj for obj in bpy.context.scene.objects if obj.name == "Scene Root | " + expected_kind]
+            if len(roots) != 1:
+                raise RuntimeError("%s / %s has no unique hierarchy root" % (expected_kind, style))
             vertices = sum(len(obj.data.vertices) for obj in meshes)
             polygons = sum(len(obj.data.polygons) for obj in meshes)
             if vertices < 8 or polygons < 6:

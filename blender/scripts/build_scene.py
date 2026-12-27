@@ -276,10 +276,23 @@ def export_all(scene, out_dir, name, prompt, model_kind, style, quality):
         center, (1280, 960)
     )
 
+    # Environment layouts benefit from a plan view in addition to the hero,
+    # front and side previews used for all projects.
+    preview_views = ["hero", "front", "side"]
+    if scene.get("project_kind") == "environment_scene":
+        render_view(
+            scene, camera, base + "_top.png",
+            center + Vector((0, 0, camera_distance * 1.25)),
+            center, (1280, 960)
+        )
+        preview_views.append("top")
+
     required = [base + ext for ext in (
         ".blend", ".glb", ".gltf", ".fbx", ".obj", ".stl",
         "_preview.png", "_front.png", "_side.png"
     )]
+    if scene.get("project_kind") == "environment_scene":
+        required.append(base + "_top.png")
     missing = [path for path in required if not os.path.isfile(path) or os.path.getsize(path) == 0]
     if missing:
         raise RuntimeError("Export validation failed; missing or empty files: " + ", ".join(missing))
@@ -305,6 +318,7 @@ def export_all(scene, out_dir, name, prompt, model_kind, style, quality):
         "formats": ["blend", "glb", "gltf", "fbx", "obj", "stl", "png"],
         "render_engine": scene.render.engine,
         "preview_resolution": [1920, 1440],
+        "preview_views": preview_views,
         "model_dimensions": {
             "x": round(float(scene["model_size"][0]), 4),
             "y": round(float(scene["model_size"][1]), 4),

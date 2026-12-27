@@ -138,6 +138,65 @@ def apply_operations(spec):
             obj = _add_primitive(op)
             results.append({"op": action, "object": obj.name})
 
+        elif action == "add_mesh":
+            vertices = op.get("vertices", [])
+            faces = op.get("faces", [])
+            if not isinstance(vertices, list) or not isinstance(faces, list):
+                raise ValueError("add_mesh requires vertices and faces arrays")
+            if not vertices or len(vertices) > 50000 or len(faces) > 50000:
+                raise ValueError("Custom mesh must contain 1-50000 vertices and faces")
+            clean_vertices = [_vec(vertex, (0, 0, 0)) for vertex in vertices]
+            clean_faces = []
+            for face in faces:
+                if not isinstance(face, (list, tuple)) or len(face) < 3:
+                    raise ValueError("Each mesh face must contain at least three vertex indices")
+                indices = [int(index) for index in face]
+                if any(index < 0 or index >= len(clean_vertices) for index in indices):
+                    raise ValueError("Custom mesh face contains an invalid vertex index")
+                clean_faces.append(indices)
+            mesh = bpy.data.meshes.new(str(op.get("name", "Custom Mesh"))[:80] + " | Mesh")
+            mesh.from_pydata(clean_vertices, [], clean_faces)
+            mesh.update()
+            obj = bpy.data.objects.new(str(op.get("name", "Custom Mesh"))[:80], mesh)
+            bpy.context.collection.objects.link(obj)
+            obj.location = _vec(op.get("location"), (0, 0, 0))
+            obj.rotation_euler = tuple(math.radians(v) for v in _vec(op.get("rotation_deg"), (0, 0, 0)))
+            obj.scale = _vec(op.get("scale"), (1, 1, 1))
+            results.append({"op": action, "object": obj.name, "vertices": len(clean_vertices), "faces": len(clean_faces)})
+
+        elif action == "set_mesh_vertices":
+            obj = _object(op.get("object"))
+            if obj.type != "MESH":
+                raise ValueError("Vertex editing requires a mesh object")
+            changes = op.get("vertices", [])
+            if not isinstance(changes, list) or len(changes) > 50000:
+                raise ValueError("Vertex changes must be a list of at most 50000 entries")
+            for change in changes:
+                index = int(change.get("index", -1))
+                if index < 0 or index >= len(obj.data.vertices):
+                    raise ValueError("Vertex index out of range: " + str(index))
+                obj.data.vertices[index].co = _vec(change.get("co"), obj.data.vertices[index].co)
+            obj.data.update()
+            results.append({"op": action, "object": obj.name, "vertices_changed": len(changes)})
+
+        elif action == "add_curve":
+            points = op.get("points", [])
+            if not isinstance(points, list) or len(points) < 2 or len(points) > 10000:
+                raise ValueError("Curve requires between 2 and 10000 points")
+            curve = bpy.data.curves.new(str(op.get("name", "Path"))[:80] + " | Curve", "CURVE")
+            curve.dimensions = "3D"
+            curve.bevel_depth = max(0.0, float(op.get("bevel_depth", 0.0)))
+            curve.bevel_resolution = max(0, min(8, int(op.get("bevel_resolution", 3))))
+            spline = curve.splines.new("POLY")
+            spline.points.add(len(points) - 1)
+            for point, coordinate in zip(spline.points, points):
+                xyz = _vec(coordinate, (0, 0, 0))
+                point.co = (*xyz, 1.0)
+            curve_obj = bpy.data.objects.new(str(op.get("name", "Path"))[:80], curve)
+            bpy.context.collection.objects.link(curve_obj)
+            curve_obj.location = _vec(op.get("location"), (0, 0, 0))
+            results.append({"op": action, "object": curve_obj.name, "points": len(points)})
+
         elif action == "transform":
             obj = _object(op.get("object"))
             if "location" in op:

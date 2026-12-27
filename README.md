@@ -27,7 +27,7 @@ Open **Actions → Cloud 3D Studio → Run workflow** and provide:
 
 The current prompt engine is a deterministic procedural template generator. It recognizes nine model families (aircraft, buildings, cars, ships, trees, drones, furniture, robots, and generic products), builds editable mesh parts, applies a selected material palette, automatically places the model on a correctly sized display plinth, and frames the cameras to its actual dimensions. It is a real first step toward prompt-based modelling, but it does **not** yet understand every arbitrary object or create free-form geometry from natural language. For unusual concepts, a dedicated AI 3D service or a new Blender template will be needed.
 
-The model factory lives in `blender/scripts/model_factory.py`; the scene, lighting, previews and exports are orchestrated by `blender/scripts/build_scene.py`. ChatGPT can add templates and improve the geometry without requiring a desktop computer.
+The model factory lives in `blender/scripts/model_factory.py`; the scene, lighting, previews and exports are orchestrated by `blender/scripts/build_scene.py`. Before each render, the workflow runs `blender/scripts/validate_templates.py`, which smoke-tests all nine model families across all four material palettes (36 combinations). ChatGPT can add templates and improve the geometry without requiring a desktop computer.
 
 ## Quality and performance
 

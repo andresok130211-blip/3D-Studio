@@ -17,6 +17,16 @@ A phone-first, GitHub Actions-powered Blender automation workspace. Blender itse
 3. Start the workflow.
 4. Open the completed run and download the **3d-studio-output** artifact.
 
+## AI-first Blender architecture
+
+The primary operator is an AI agent, not a human navigating a simplified imitation of Blender. Blender remains the source of truth: the agent inspects and edits the actual `bpy` scene, while the human can review the native `.blend` project and rendered previews.
+
+The machine interface `blender/scripts/scene_introspection.py` produces a versioned JSON snapshot containing scene settings, timeline, collections, object transforms and dimensions, visibility, hierarchy, materials, modifiers, animation state, mesh topology counts, UV layers and world-space bounds. It also reports actionable diagnostics such as missing cameras/lights, empty meshes, missing materials and non-manifold edges.
+
+Inspection is read-only. Each export's `_metadata.json` includes the snapshot under `ai_scene_report`, allowing an agent to inspect the actual result after a modelling pass instead of guessing from a prompt or thumbnail. The dedicated smoke test verifies that inspection does not mutate the scene.
+
+The intended agent loop is: **understand the request → inspect the current scene → plan explicit Blender operations → execute through bpy → inspect again → render/check → revise → save and export**. Future work will add richer topology editing, node-graph inspection and editing, asset/library search, rigging and constraints, animation analysis, and a structured task/feedback protocol. Autonomous end-to-end operation is not claimed yet.
+
 ## Use Blender as Blender — native editing mode
 
 Template mode is only an optional fast-start feature. The project also has a **native Blender mode**: it starts from Blender's own editable startup scene and executes explicit operations through Blender's Python API (`bpy`). It is not limited to a fixed model catalogue.

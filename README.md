@@ -77,6 +77,32 @@ Generated scenes use Eevee with AgX color management, scale-aware soft area ligh
 - PNG: hero, front and side previews
 - JSON: scene statistics and artifact manifest
 
+
+## Live Blender desktop (browser access)
+
+The repository now includes a containerized **real Blender GUI** desktop under `remote-desktop/`. It starts Blender's graphical application in a virtual X11 display and streams that desktop to a browser using noVNC. Caddy is the only published entry point and adds HTTPS plus HTTP Basic Authentication; the VNC port is not published to the host.
+
+This is a deployable server foundation, **not a hosted service that is already running**. GitHub Actions runners are temporary and cannot keep an interactive Blender desktop alive. To use the live GUI, deploy this stack on an always-on Linux cloud VM with Docker Engine and Compose, a DNS name pointing to the VM, and inbound TCP 80/443 enabled.
+
+### Deploy on a cloud VM
+
+1. Clone this repository on the VM and enter `remote-desktop/`.
+2. Copy `.env.example` to `.env`. Set `PUBLIC_DOMAIN` to the DNS name pointing at the VM and choose a unique login name.
+3. Generate a password hash with:
+   ```bash
+   docker run --rm caddy:2-alpine caddy hash-password --plaintext 'YOUR-LONG-UNIQUE-PASSWORD'
+   ```
+   Put the returned hash in `.env` as a **single-quoted** `BASIC_AUTH_HASH` value. Keep `.env` private; do not commit real credentials.
+4. Start the desktop:
+   ```bash
+   docker compose up -d --build
+   ```
+5. Open `https://YOUR-DOMAIN/vnc.html?autoconnect=true&resize=remote&path=websockify` in the Android browser and sign in with the Basic Auth username and password.
+
+The workspace and Blender preferences are stored in Docker volumes and survive container restarts. The VM must remain running for the desktop to be available. Choose a VM with sufficient RAM and CPU; GPU acceleration is not configured by this starter stack, so rendering performance depends on the host and Blender's available rendering backend.
+
+The desktop container is intentionally not exposed directly on port 5900 or 6080. Keep the VM firewall limited to the required web ports, use a strong unique password, and do not put secrets in the Git repository. This initial deployment foundation provides the genuine Blender GUI; mobile touch ergonomics, file upload/download controls, cloud autosuspend and managed hosting still need further work.
+
 ## Notes
 
 The exported STL contains mesh geometry only. Cameras and lights are excluded. The other scene interchange formats preserve the complete scene according to each format's capabilities.

@@ -77,7 +77,7 @@ if not result["valid"]:
     raise ValueError(result["errors"])
 ```
 
-This first preflight layer checks operation names and required keys only. The task runner additionally requires explicit effect-level approval for `destructive` and `external_io` operations. For example, a task that intentionally deletes an object must include `"approved_effects": ["destructive"]`. This is a task-level authorization gate, not a substitute for user identity, operating-system file permissions, path sandboxing, or scene-specific validation.
+This first preflight layer checks operation names and required keys only. The task runner additionally requires explicit effect-level approval for `destructive` and `external_io` operations. Acceptance criteria can verify required object names/types, minimum object/mesh/vertex/face counts, UV layers, material slots, maximum non-manifold edge counts, light counts, camera/light presence, render engine, and forbidden scene diagnostics. For example, a task that intentionally deletes an object must include `"approved_effects": ["destructive"]`. This is a task-level authorization gate, not a substitute for user identity, operating-system file permissions, path sandboxing, or scene-specific validation.
 
 ## Node graph inspection contract
 

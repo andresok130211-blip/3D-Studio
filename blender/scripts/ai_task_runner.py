@@ -135,6 +135,17 @@ def run_ai_task(task):
 
     approval = _approval_preflight(operations, task.get("approved_effects", []))
 
+    destructive = sorted({
+        operation.get("op") for operation in operations.get("operations", [])
+        if isinstance(operation, dict)
+        and OPERATIONS.get(operation.get("op"), {}).get("effect") == "destructive"
+    })
+    if destructive and task.get("allow_destructive") is not True:
+        raise PermissionError(
+            "Task contains destructive operations requiring explicit approval: "
+            + ", ".join(destructive)
+        )
+
     task_id = str(task.get("task_id", "blender-task"))[:100]
     acceptance = task.get("acceptance", {})
     if not isinstance(acceptance, dict):

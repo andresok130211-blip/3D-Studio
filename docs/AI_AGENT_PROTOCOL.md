@@ -167,7 +167,7 @@ Node creation and linking use Blender's native node API. The operation validates
 The native mesh_edit action family also supports:
 
 - bridge_edge_loops: connect disconnected boundary loops through Blender's BMesh bridge operator. Supply edge indices from the current mesh snapshot; inspect again after topology operations because indices may change.
-- bisect_plane: cut mesh geometry with a plane described by plane_co and plane_no. Optional clear_inner and clear_outer remove one side; by default both sides are preserved.
+- bisect_plane: cut mesh geometry with a plane described by plane_co and plane_no in the mesh object's local coordinate space. Optional clear_inner and clear_outer remove one side; by default both sides are preserved.
 - recalc_normals: recalculate face winding consistently for the complete mesh or supplied face indices.
 - flip_normals: reverse winding for the complete mesh or supplied face indices.
 

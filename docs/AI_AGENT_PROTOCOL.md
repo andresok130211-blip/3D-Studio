@@ -99,7 +99,7 @@ from scene_introspection import build_scene_report
 snapshot = build_scene_report()
 ```
 
-The report is JSON-serializable and includes scene settings, persistent `_ai_object_id` UUIDs (when assigned), object transforms and bounds, collections, materials, modifiers, animation flags, mesh topology counts, UV layers, cameras, lights, and diagnostics. Newly created, duplicated, and imported objects created through `scene_api` receive IDs automatically. Legacy objects without IDs are reported as `MISSING_AI_OBJECT_ID`; the read-only inspector does not silently mutate them. Agents should use IDs rather than names for long-lived references.
+The report is JSON-serializable and includes scene settings, persistent `_ai_object_id` UUIDs (when assigned), object transforms and bounds, collections, materials, modifiers, animation flags, mesh topology counts, UV layers, cameras, lights, and diagnostics. Newly created, duplicated, and imported objects created through `scene_api` receive IDs automatically. Legacy objects without IDs are reported as `MISSING_AI_OBJECT_ID`; the read-only inspector does not silently mutate them. To migrate an existing scene explicitly, run the `assign_ai_ids` operation once; it assigns UUIDs only where missing and preserves existing IDs. Agents should use IDs rather than names for long-lived references.
 
 ## Shared JSON bridge
 

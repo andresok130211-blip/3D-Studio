@@ -8,6 +8,9 @@ from datetime import datetime, timezone
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from model_factory import build_model
+
 
 def arguments():
     argv = sys.argv
@@ -15,6 +18,9 @@ def arguments():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-dir", default="output")
     parser.add_argument("--name", default="my-3d-project")
+    parser.add_argument("--prompt", default="premium technology product")
+    parser.add_argument("--style", default="realistic")
+    parser.add_argument("--quality", choices=("draft", "high", "ultra"), default="high")
     return parser.parse_args(argv)
 
 
@@ -46,7 +52,7 @@ def add_area_light(name, location, power, size, color, target=(0, 0, 0.3)):
     return light
 
 
-def build_starter_scene():
+def build_starter_scene(prompt, style, quality):
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
 
@@ -70,22 +76,11 @@ def build_starter_scene():
     bevel.segments = 4
     pedestal.modifiers.new("Weighted corner normals", "WEIGHTED_NORMAL")
 
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=128, ring_count=80, radius=1, location=(0, 0, 0.48))
-    hero = bpy.context.object
-    hero.name = "Hero Object"
-    hero.data.materials.append(hero_mat)
-    for polygon in hero.data.polygons:
-        polygon.use_smooth = True
-
-    bpy.ops.mesh.primitive_torus_add(
-        major_radius=1.30, minor_radius=0.045, major_segments=160,
-        minor_segments=24, location=(0, 0, 0.48), rotation=(0.45, 0.25, 0.2)
+    model_kind, _model_materials = build_model(prompt, style)
+    hero = next(
+        obj for obj in bpy.context.scene.objects
+        if obj.type == "MESH" and obj.name not in ("Studio Ground", "Display Pedestal")
     )
-    ring = bpy.context.object
-    ring.name = "Copper Orbit"
-    ring.data.materials.append(accent_mat)
-    for polygon in ring.data.polygons:
-        polygon.use_smooth = True
 
     bpy.ops.object.camera_add(location=(4.8, -7.2, 4.1))
     camera = bpy.context.object
@@ -103,7 +98,7 @@ def build_starter_scene():
     scene.render.engine = "BLENDER_EEVEE_NEXT" if bpy.app.version >= (4, 2, 0) else "BLENDER_EEVEE"
     scene.render.resolution_x = 1920
     scene.render.resolution_y = 1440
-    scene.render.resolution_percentage = 100
+    scene.render.resolution_percentage = {"draft": 60, "high": 85, "ultra": 100}[quality]
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"
     scene.render.film_transparent = False
@@ -113,7 +108,7 @@ def build_starter_scene():
     scene.camera.data.dof.use_dof = False
 
     if hasattr(scene, "eevee"):
-        scene.eevee.taa_render_samples = 128
+        scene.eevee.taa_render_samples = {"draft": 24, "high": 64, "ultra": 128}[quality]
         if hasattr(scene.eevee, "use_gtao"):
             scene.eevee.use_gtao = True
             scene.eevee.gtao_distance = 3
@@ -122,7 +117,7 @@ def build_starter_scene():
     bpy.ops.object.select_all(action="DESELECT")
     hero.select_set(True)
     bpy.context.view_layer.objects.active = hero
-    return scene
+    return scene, model_kind
 
 
 def run_export(operator, filepath, **kwargs):
@@ -201,7 +196,7 @@ def render_view(scene, camera, filepath, location, target, resolution):
         scene.render.resolution_x, scene.render.resolution_y = old_x, old_y
 
 
-def export_all(scene, out_dir, name):
+def export_all(scene, out_dir, name, prompt, model_kind, style, quality):
     os.makedirs(out_dir, exist_ok=True)
     base = os.path.join(out_dir, name)
     camera = scene.camera
@@ -241,6 +236,10 @@ def export_all(scene, out_dir, name):
     }
     metadata = {
         "project": name,
+        "prompt": prompt,
+        "model_type": model_kind,
+        "style": style,
+        "quality": quality,
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "blender_version": bpy.app.version_string,
         "formats": ["blend", "glb", "gltf", "fbx", "obj", "stl", "png"],
@@ -248,7 +247,7 @@ def export_all(scene, out_dir, name):
         "preview_resolution": [1920, 1440],
         "model_statistics": stats,
         "files": {os.path.basename(path): os.path.getsize(path) for path in required},
-        "note": "Editable starter scene. Replace blender/scripts/build_scene.py to create a custom model or environment."
+        "note": "Procedural template-based model generated from the supplied text prompt. Complex free-form concepts may need a dedicated AI 3D service."
     }
     with open(base + "_metadata.json", "w", encoding="utf-8") as handle:
         json.dump(metadata, handle, indent=2)
@@ -257,8 +256,8 @@ def export_all(scene, out_dir, name):
 def main():
     args = arguments()
     safe_name = re.sub(r"[^A-Za-z0-9_-]", "", args.name) or "3d-project"
-    scene = build_starter_scene()
-    export_all(scene, os.path.abspath(args.output_dir), safe_name)
+    scene, model_kind = build_starter_scene(args.prompt, args.style, args.quality)
+    export_all(scene, os.path.abspath(args.output_dir), safe_name, args.prompt, model_kind, args.style, args.quality)
 
 
 if __name__ == "__main__":

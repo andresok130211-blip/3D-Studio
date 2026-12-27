@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 
@@ -33,32 +34,56 @@ def aim(obj, point):
     obj.rotation_euler = (Vector(point) - obj.location).to_track_quat("-Z", "Y").to_euler()
 
 
+def add_area_light(name, location, power, size, color, target=(0, 0, 0.3)):
+    bpy.ops.object.light_add(type="AREA", location=location)
+    light = bpy.context.object
+    light.name = name
+    light.data.energy = power
+    light.data.shape = "DISK"
+    light.data.size = size
+    light.data.color = color
+    aim(light, target)
+    return light
+
+
 def build_starter_scene():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
 
-    # A clean, editable starter composition. Replace this function for each requested model.
-    floor_mat = material("Studio | graphite", (0.035, 0.045, 0.065), 0.25, 0.32)
-    hero_mat = material("Hero | satin titanium", (0.32, 0.48, 0.62), 0.72, 0.24)
-    accent_mat = material("Accent | warm copper", (0.8, 0.27, 0.09), 0.55, 0.28)
+    floor_mat = material("Studio | graphite", (0.025, 0.034, 0.052), 0.28, 0.3)
+    hero_mat = material("Hero | satin titanium", (0.32, 0.48, 0.62), 0.72, 0.22)
+    accent_mat = material("Accent | warm copper", (0.8, 0.27, 0.09), 0.62, 0.24)
+    pedestal_mat = material("Pedestal | dark anodized metal", (0.055, 0.075, 0.10), 0.78, 0.25)
 
-    bpy.ops.mesh.primitive_plane_add(size=16, location=(0, 0, -0.65))
+    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -0.72))
     floor = bpy.context.object
     floor.name = "Studio Ground"
     floor.data.materials.append(floor_mat)
 
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=64, radius=1, location=(0, 0, 0.45))
+    # A refined, editable hero object with a subtle pedestal and orbit accent.
+    bpy.ops.mesh.primitive_cylinder_add(vertices=128, radius=1.08, depth=0.18, location=(0, 0, -0.58))
+    pedestal = bpy.context.object
+    pedestal.name = "Display Pedestal"
+    pedestal.data.materials.append(pedestal_mat)
+    bevel = pedestal.modifiers.new("Machined edge highlights", "BEVEL")
+    bevel.width = 0.055
+    bevel.segments = 4
+    pedestal.modifiers.new("Weighted corner normals", "WEIGHTED_NORMAL")
+
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=128, ring_count=80, radius=1, location=(0, 0, 0.48))
     hero = bpy.context.object
     hero.name = "Hero Object"
     hero.data.materials.append(hero_mat)
     for polygon in hero.data.polygons:
         polygon.use_smooth = True
 
-    bpy.ops.mesh.primitive_torus_add(major_radius=1.28, minor_radius=0.055, major_segments=128, minor_segments=24, location=(0, 0, 0.45), rotation=(0.45, 0.25, 0.2))
+    bpy.ops.mesh.primitive_torus_add(
+        major_radius=1.30, minor_radius=0.045, major_segments=160,
+        minor_segments=24, location=(0, 0, 0.48), rotation=(0.45, 0.25, 0.2)
+    )
     ring = bpy.context.object
     ring.name = "Copper Orbit"
-    ring.data.materials.append(accent_mat
-    )
+    ring.data.materials.append(accent_mat)
     for polygon in ring.data.polygons:
         polygon.use_smooth = True
 
@@ -66,38 +91,33 @@ def build_starter_scene():
     camera = bpy.context.object
     camera.name = "Presentation Camera"
     camera.data.lens = 52
-    aim(camera, (0, 0, 0.25))
+    aim(camera, (0, 0, 0.28))
     scene = bpy.context.scene
     scene.camera = camera
 
-    light_specs = [
-        ("Key | large softbox", (1.5, -4.0, 6.0), 1500, 5.0, (0.78, 0.88, 1.0)),
-        ("Fill | cool", (-4.0, -1.0, 2.8), 900, 4.0, (0.45, 0.65, 1.0)),
-        ("Rim | warm", (2.5, 3.0, 4.5), 1800, 3.0, (1.0, 0.55, 0.3)),
-    ]
-    for name, location, power, size, color in light_specs:
-        bpy.ops.object.light_add(type="AREA", location=location)
-        light = bpy.context.object
-        light.name = name
-        light.data.energy = power
-        light.data.shape = "DISK"
-        light.data.size = size
-        light.data.color = color
-        aim(light, (0, 0, 0.3))
+    add_area_light("Key | large softbox", (1.5, -4.0, 6.0), 1700, 5.0, (0.78, 0.88, 1.0))
+    add_area_light("Fill | cool", (-4.0, -1.0, 2.8), 1100, 4.0, (0.45, 0.65, 1.0))
+    add_area_light("Rim | warm", (2.5, 3.0, 4.5), 2100, 3.0, (1.0, 0.55, 0.3))
+    add_area_light("Top | broad reflection", (-1.0, 2.0, 6.5), 900, 4.5, (0.8, 0.9, 1.0))
 
     scene.render.engine = "BLENDER_EEVEE_NEXT" if bpy.app.version >= (4, 2, 0) else "BLENDER_EEVEE"
-    scene.render.resolution_x = 1600
-    scene.render.resolution_y = 1200
+    scene.render.resolution_x = 1920
+    scene.render.resolution_y = 1440
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
     scene.render.film_transparent = False
-    scene.world.color = (0.025, 0.025, 0.035)
+    scene.world.color = (0.018, 0.022, 0.032)
     scene.view_settings.view_transform = "AgX"
     scene.render.filepath = "//preview.png"
+    scene.camera.data.dof.use_dof = False
 
-    # Sensible high-quality Eevee settings when supported by the installed Blender version.
     if hasattr(scene, "eevee"):
         scene.eevee.taa_render_samples = 128
+        if hasattr(scene.eevee, "use_gtao"):
+            scene.eevee.use_gtao = True
+            scene.eevee.gtao_distance = 3
+            scene.eevee.gtao_factor = 1.25
 
     bpy.ops.object.select_all(action="DESELECT")
     hero.select_set(True)
@@ -106,7 +126,6 @@ def build_starter_scene():
 
 
 def run_export(operator, filepath, **kwargs):
-    """Run an exporter and fail with a readable message if its operator is unavailable."""
     if not operator.poll():
         raise RuntimeError("Exporter is unavailable in this Blender build: " + str(operator))
     result = operator(filepath=filepath, **kwargs)
@@ -117,7 +136,6 @@ def run_export(operator, filepath, **kwargs):
 
 
 def export_obj(filepath):
-    # Blender 4.x uses wm.obj_export; older builds may expose the legacy add-on.
     if hasattr(bpy.ops.wm, "obj_export"):
         run_export(bpy.ops.wm.obj_export, filepath, export_selected_objects=False)
     elif hasattr(bpy.ops.export_scene, "obj"):
@@ -127,7 +145,6 @@ def export_obj(filepath):
 
 
 def export_stl(filepath):
-    # STL contains mesh geometry only. Exclude cameras and lights explicitly.
     view_layer = bpy.context.view_layer
     previous_active = view_layer.objects.active
     previous_selection = list(bpy.context.selected_objects)
@@ -168,38 +185,69 @@ def export_stl(filepath):
             view_layer.objects.active = previous_active
 
 
+def render_view(scene, camera, filepath, location, target, resolution):
+    old_location = camera.location.copy()
+    old_rotation = camera.rotation_euler.copy()
+    old_x, old_y = scene.render.resolution_x, scene.render.resolution_y
+    try:
+        camera.location = location
+        aim(camera, target)
+        scene.render.resolution_x, scene.render.resolution_y = resolution
+        scene.render.filepath = filepath
+        bpy.ops.render.render(write_still=True)
+    finally:
+        camera.location = old_location
+        camera.rotation_euler = old_rotation
+        scene.render.resolution_x, scene.render.resolution_y = old_x, old_y
+
+
 def export_all(scene, out_dir, name):
     os.makedirs(out_dir, exist_ok=True)
     base = os.path.join(out_dir, name)
+    camera = scene.camera
 
-    # Save the editable source before interchange exports.
+    # Pack image resources so the native project remains portable.
+    try:
+        bpy.ops.file.pack_all()
+    except Exception as exc:
+        print("Resource packing skipped:", exc)
+
     bpy.ops.wm.save_as_mainfile(filepath=base + ".blend")
-
     run_export(bpy.ops.export_scene.gltf, base + ".glb", export_format="GLB")
     run_export(bpy.ops.export_scene.gltf, base + ".gltf", export_format="GLTF_SEPARATE")
     run_export(bpy.ops.export_scene.fbx, base + ".fbx", use_selection=False, path_mode="COPY")
     export_obj(base + ".obj")
     export_stl(base + ".stl")
 
-    scene.render.filepath = base + "_preview.png"
-    bpy.ops.render.render(write_still=True)
+    render_view(scene, camera, base + "_preview.png", (4.8, -7.2, 4.1), (0, 0, 0.28), (1920, 1440))
+    render_view(scene, camera, base + "_front.png", (0, -8.5, 2.4), (0, 0, 0.35), (1280, 960))
+    render_view(scene, camera, base + "_side.png", (8.5, 0, 2.4), (0, 0, 0.35), (1280, 960))
 
-    required = [base + ext for ext in (".blend", ".glb", ".gltf", ".fbx", ".obj", ".stl", "_preview.png")]
+    required = [base + ext for ext in (
+        ".blend", ".glb", ".gltf", ".fbx", ".obj", ".stl",
+        "_preview.png", "_front.png", "_side.png"
+    )]
     missing = [path for path in required if not os.path.isfile(path) or os.path.getsize(path) == 0]
     if missing:
         raise RuntimeError("Export validation failed; missing or empty files: " + ", ".join(missing))
 
+    mesh_objects = [obj for obj in scene.objects if obj.type == "MESH"]
+    stats = {
+        "objects_total": len(scene.objects),
+        "mesh_objects": len(mesh_objects),
+        "vertices": sum(len(obj.data.vertices) for obj in mesh_objects),
+        "polygons": sum(len(obj.data.polygons) for obj in mesh_objects),
+        "triangles": sum(len(poly.vertices) - 2 for obj in mesh_objects for poly in obj.data.polygons),
+    }
     metadata = {
         "project": name,
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "blender_version": bpy.app.version_string,
         "formats": ["blend", "glb", "gltf", "fbx", "obj", "stl", "png"],
         "render_engine": scene.render.engine,
-        "resolution": [scene.render.resolution_x, scene.render.resolution_y],
-        "files": {
-            os.path.basename(path): os.path.getsize(path)
-            for path in required
-        },
+        "preview_resolution": [1920, 1440],
+        "model_statistics": stats,
+        "files": {os.path.basename(path): os.path.getsize(path) for path in required},
         "note": "Editable starter scene. Replace blender/scripts/build_scene.py to create a custom model or environment."
     }
     with open(base + "_metadata.json", "w", encoding="utf-8") as handle:
@@ -208,8 +256,9 @@ def export_all(scene, out_dir, name):
 
 def main():
     args = arguments()
+    safe_name = re.sub(r"[^A-Za-z0-9_-]", "", args.name) or "3d-project"
     scene = build_starter_scene()
-    export_all(scene, os.path.abspath(args.output_dir), args.name)
+    export_all(scene, os.path.abspath(args.output_dir), safe_name)
 
 
 if __name__ == "__main__":

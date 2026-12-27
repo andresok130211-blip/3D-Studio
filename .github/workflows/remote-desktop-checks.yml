@@ -26,8 +26,38 @@ jobs:
         run: |
           cp remote-desktop/.env.example remote-desktop/.env
           sed -i 's|blender.example.com|localhost|' remote-desktop/.env
-          sed -i "s|\$2a\$14\$REPLACE_WITH_CADDY_HASH|\$2a\$14\$testhash|" remote-desktop/.env
+          sed -i "s|\\$2a\\$14\\$REPLACE_WITH_CADDY_HASH|\\$2a\\$14\\$testhash|" remote-desktop/.env
           docker compose --env-file remote-desktop/.env -f remote-desktop/docker-compose.yml config --quiet
           rm remote-desktop/.env
       - name: Build remote desktop image
         run: docker build --pull -t cloud-3d-studio-desktop:ci remote-desktop
+      - name: Start desktop and verify browser endpoint
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker run -d --name blender-desktop-smoke -p 6080:6080 cloud-3d-studio-desktop:ci
+          cleanup() {
+            docker logs blender-desktop-smoke || true
+            docker rm -f blender-desktop-smoke >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          ready=0
+          for attempt in $(seq 1 90); do
+            if curl --fail --silent http://127.0.0.1:6080/vnc.html >/dev/null; then
+              ready=1
+              break
+            fi
+            if ! docker inspect -f '{{.State.Running}}' blender-desktop-smoke | grep -q true; then
+              echo "Desktop container exited before the web UI became ready."
+              exit 1
+            fi
+            sleep 2
+          done
+
+          test "$ready" = "1" || {
+            echo "noVNC browser endpoint did not become ready."
+            exit 1
+          }
+          docker exec blender-desktop-smoke pgrep -af 'blender.*factory-startup'
+          docker exec blender-desktop-smoke xdpyinfo -display :0 >/dev/null

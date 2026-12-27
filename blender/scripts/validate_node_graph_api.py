@@ -18,7 +18,7 @@ def main():
         "owner_kind": "MATERIAL", "owner_name": material.name,
         "operations": [
             {"action": "add_node", "node_type": "ShaderNodeMath", "node_name": "AI Multiply"},
-            {"action": "set_input", "node_name": "AI Multiply", "socket": "Value", "value": 2.0},
+            {"action": "set_input", "node_name": "AI Multiply", "socket": "Value_001", "value": 2.0},
             {"action": "link", "from_node": "AI Multiply", "from_socket": "Value",
              "to_node": "Principled BSDF", "to_socket": "Metallic"},
         ],

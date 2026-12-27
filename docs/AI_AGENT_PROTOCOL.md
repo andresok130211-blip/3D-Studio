@@ -101,6 +101,18 @@ snapshot = build_scene_report()
 
 The report is JSON-serializable and includes scene settings, object transforms and bounds, collections, materials, modifiers, animation flags, mesh topology counts, UV layers, cameras, lights, and diagnostics.
 
+## Shared JSON bridge
+
+Any AI agent with access to a Blender process can use `blender/scripts/ai_bridge.py` as a common adapter:
+
+```bash
+blender --background project.blend --python blender/scripts/ai_bridge.py -- inspect
+blender --background project.blend --python blender/scripts/ai_bridge.py -- catalog
+blender --background project.blend --python blender/scripts/ai_bridge.py -- run --task-file ai_task.json
+```
+
+The `inspect` command returns one JSON envelope containing the scene snapshot, node graph inventory, and operation catalog. The `catalog` command returns the discoverable command contract. The `run` command executes a task file and returns a structured success or error response. An optional `--output-file` writes the same response to disk. The bridge deliberately does not open a network port; a future hosted agent gateway can call this adapter inside the persistent Blender worker.
+
 ## Multi-agent interoperability
 
 Agents should exchange:
@@ -126,4 +138,4 @@ An agent must not assume another agent's hidden context. All necessary state sho
 
 ## Current implementation boundary
 
-The repository currently provides a native Blender operation API, scene and node-graph introspection, an operation discovery/preflight contract, a deterministic task executor with acceptance checks, headless render/export workflows, and a separately tested remote-desktop container setup. The complete autonomous agent runtime, multi-agent authentication/permissions, persistent hosted desktop deployment, secure asset sandbox, and visual feedback loop remain future implementation work.
+The repository currently provides a native Blender operation API, scene and node-graph introspection, an operation discovery/preflight contract, a deterministic task executor with acceptance checks, headless render/export workflows, and a separately tested remote-desktop container setup. The shared JSON bridge and deterministic task executor are implemented, but the complete autonomous planning runtime, multi-agent authentication/permissions, persistent hosted desktop deployment, secure asset sandbox, and closed-loop visual feedback service remain future implementation work.

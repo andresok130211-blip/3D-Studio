@@ -88,8 +88,12 @@ def torus(name, location, major, minor, material, rotation=(0, 0, 0)):
 def detect_type(prompt):
     p = (prompt or "").lower()
     groups = {
+        "airport_scene": ("аэропорт", "аэродром", "airport scene", "airport complex", "terminal complex"),
+        "city_scene": ("городской квартал", "городская улица", "город", "city block", "city scene", "city street", "urban district"),
+        "harbor_scene": ("морской порт", "порт", "гавань", "harbor scene", "seaport", "port scene"),
+        "industrial_scene": ("промышленная зона", "завод", "фабрика", "industrial site", "factory complex", "industrial scene"),
         "aircraft": ("самол", "авиа", "aircraft", "airplane", "plane", "jet"),
-        "building": ("здани", "дом", "башн", "небоскр", "терминал", "building", "house", "tower", "airport"),
+        "building": ("здани", "дом", "башн", "небоскр", "терминал", "building", "house", "tower"),
         "car": ("машин", "автомоб", "car", "vehicle", "sedan"),
         "ship": ("кораб", "судн", "яхт", "ship", "boat", "yacht"),
         "tree": ("дерев", "сосна", "елк", "tree", "pine"),
@@ -295,7 +299,179 @@ def build_wind_turbine(m):
 
 
 
+def place_builder(builder, materials, location=(0, 0, 0), scale=1.0, rotation_z=0.0):
+    """Create a template and move/scale/rotate all parts as one grouped asset."""
+    existing = {obj.as_pointer() for obj in bpy.context.scene.objects}
+    builder(materials)
+    origin = (float(location[0]), float(location[1]), float(location[2]))
+    cosine = math.cos(rotation_z)
+    sine = math.sin(rotation_z)
+    for obj in bpy.context.scene.objects:
+        if obj.as_pointer() in existing:
+            continue
+        x = obj.location.x * scale
+        y = obj.location.y * scale
+        z = obj.location.z * scale
+        obj.location = (
+            origin[0] + x * cosine - y * sine,
+            origin[1] + x * sine + y * cosine,
+            origin[2] + z,
+        )
+        obj.scale *= scale
+        obj.rotation_euler[2] += rotation_z
+
+
+def environment_materials():
+    return {
+        "asphalt": mat("Environment | asphalt", (0.075, 0.085, 0.095), 0.05, 0.82),
+        "concrete": mat("Environment | concrete", (0.38, 0.42, 0.44), 0.08, 0.78),
+        "grass": mat("Environment | landscaped green", (0.075, 0.19, 0.085), 0.0, 0.92),
+        "marking": mat("Environment | road markings", (0.92, 0.88, 0.70), 0.0, 0.55),
+        "water": mat("Environment | deep water", (0.018, 0.095, 0.16), 0.35, 0.2),
+        "metal": mat("Environment | structural steel", (0.22, 0.28, 0.32), 0.78, 0.3),
+    }
+
+
+def add_street_lamp(x, y, m, height=3.0):
+    cylinder("Street lamp pole", (x, y, height * 0.5), 0.055, height, m["dark"], vertices=20)
+    cube("Street lamp arm", (x + 0.28, y, height - 0.12), (0.58, 0.07, 0.07), m["dark"])
+    sphere("Street lamp diffuser", (x + 0.53, y, height - 0.19), (0.20, 0.13, 0.075), m["light"])
+
+
+def add_office_building(x, y, width, depth, height, m, floors=4):
+    cube("Urban building volume", (x, y, 0.16 + height * 0.5), (width, depth, height), m["body"], 0.08)
+    cube("Building roof cap", (x, y, 0.20 + height), (width + 0.18, depth + 0.18, 0.16), m["accent"], 0.04)
+    floor_height = height / max(floors, 1)
+    for floor in range(floors):
+        z = 0.16 + floor_height * (floor + 0.5)
+        count = max(2, int(width / 0.72))
+        for index in range(count):
+            wx = x - width * 0.5 + (index + 0.5) * width / count
+            cube("Office facade window", (wx, y - depth * 0.5 - 0.018, z),
+                 (width / count * 0.58, 0.035, floor_height * 0.48), m["glass"], 0.018)
+    cube("Building entrance", (x, y - depth * 0.5 - 0.025, 0.72),
+         (0.68, 0.045, 1.08), m["glass"], 0.025)
+
+
+def build_city_scene(m):
+    env = environment_materials()
+    cube("City block terrain", (0, 0, 0.08), (19, 19, 0.16), env["grass"])
+    cube("Main east west road", (0, 0, 0.19), (19, 4.2, 0.08), env["asphalt"])
+    cube("Main north south road", (0, 0, 0.20), (4.2, 19, 0.08), env["asphalt"])
+    for offset in (-2.35, 2.35):
+        cube("East west sidewalk", (0, offset, 0.22), (19, 0.48, 0.12), env["concrete"])
+        cube("North south sidewalk", (offset, 0, 0.22), (0.48, 19, 0.12), env["concrete"])
+    for x in range(-8, 9, 2):
+        cube("Broken road centerline", (x, 0, 0.245), (0.95, 0.075, 0.018), env["marking"])
+    for y in range(-8, 9, 2):
+        cube("Broken road centerline", (0, y, 0.255), (0.075, 0.95, 0.018), env["marking"])
+    add_office_building(-5.4, -5.2, 4.2, 4.0, 5.2, m, 7)
+    add_office_building(5.4, -5.2, 4.2, 4.0, 3.5, m, 5)
+    add_office_building(-5.4, 5.2, 4.2, 4.0, 4.1, m, 6)
+    add_office_building(5.4, 5.2, 4.2, 4.0, 6.1, m, 8)
+    for x, y in ((-8.0, -2.9), (-6.8, 2.9), (6.8, -2.9), (8.0, 2.9),
+                 (-2.9, -8.0), (2.9, -6.8), (-2.9, 8.0), (2.9, 6.8)):
+        cube("Tree planter", (x, y, 0.34), (1.15, 1.15, 0.20), env["concrete"])
+        place_builder(build_tree, m, (x, y, 0.42), 0.62)
+    for x, y in ((-3.0, -3.0), (3.0, -3.0), (-3.0, 3.0), (3.0, 3.0)):
+        add_street_lamp(x, y, m, 2.8)
+    place_builder(build_car, m, (-1.8, 0.0, 0.19), 0.48, math.pi / 2)
+    place_builder(build_car, m, (1.6, 0.0, 0.19), 0.48, math.pi / 2)
+    for side in (-1, 1):
+        for index in range(6):
+            cube("Pedestrian crossing stripe", (side * 3.0, -1.5 + index * 0.58, 0.255),
+                 (0.55, 0.24, 0.02), env["marking"])
+
+
+def build_airport_scene(m):
+    env = environment_materials()
+    cube("Airport apron base", (0, 0, 0.08), (22, 20, 0.16), env["concrete"])
+    cube("Runway asphalt", (0, 6.3, 0.19), (20, 4.5, 0.08), env["asphalt"])
+    cube("Runway edge marking north", (0, 8.38, 0.245), (19.5, 0.055, 0.018), env["marking"])
+    cube("Runway edge marking south", (0, 4.22, 0.245), (19.5, 0.055, 0.018), env["marking"])
+    for x in range(-9, 10, 2):
+        cube("Runway centerline dash", (x, 6.3, 0.248), (0.9, 0.09, 0.02), env["marking"])
+    for x in (-8.8, 8.8):
+        for y in (5.2, 5.65, 6.1, 6.55, 7.0, 7.45):
+            cube("Runway threshold bar", (x, y, 0.25), (0.32, 0.10, 0.02), env["marking"])
+    cube("Taxiway link", (-7.0, 1.0, 0.20), (2.4, 6.4, 0.10), env["asphalt"])
+    for y in (-2.0, -1.2, -0.4, 0.4):
+        cube("Taxiway guidance dash", (-7.0, y, 0.26), (0.075, 0.42, 0.02), env["marking"])
+    cube("Airport terminal hall", (0, -6.2, 1.62), (10.0, 3.2, 3.0), m["body"], 0.12)
+    cube("Terminal roof", (0, -6.2, 3.18), (10.4, 3.5, 0.18), m["accent"], 0.05)
+    for x in range(-4, 5, 1):
+        cube("Terminal curtain wall", (x, -7.83, 1.55), (0.72, 0.035, 2.0), m["glass"], 0.018)
+    cube("Terminal entrance canopy", (0, -8.25, 0.72), (5.8, 0.85, 0.16), m["light"], 0.04)
+    cylinder("Air traffic control tower shaft", (4.2, -6.0, 3.0), 0.28, 3.0, env["concrete"])
+    cube("Control tower glazing", (4.2, -6.0, 4.55), (1.15, 0.92, 0.78), m["glass"], 0.08)
+    cube("Control tower roof", (4.2, -6.0, 5.0), (1.28, 1.02, 0.12), m["accent"], 0.035)
+    place_builder(build_aircraft, m, (1.6, -1.0, 0.20), 1.0)
+    for x in (-2.2, 2.7):
+        cube("Passenger boarding bridge", (x, -4.65, 1.35), (0.85, 2.8, 0.36), env["metal"], 0.07)
+        cube("Passenger bridge glazing", (x, -4.65, 1.57), (0.70, 2.55, 0.06), m["glass"], 0.02)
+        cylinder("Bridge support", (x, -4.65, 0.62), 0.07, 1.15, env["metal"])
+    cube("Airport service lane", (7.7, -1.0, 0.20), (2.0, 12.0, 0.09), env["asphalt"])
+    for x, y in ((-9.3, 2.8), (9.3, 2.8), (-9.3, -2.8), (9.3, -2.8)):
+        cylinder("Apron light mast", (x, y, 2.0), 0.045, 4.0, env["metal"], vertices=16)
+        sphere("Apron lamp", (x, y, 4.0), (0.16, 0.16, 0.10), m["light"])
+    place_builder(build_car, m, (7.0, -3.2, 0.20), 0.42, math.pi / 2)
+    place_builder(build_car, m, (7.0, -0.8, 0.20), 0.36, math.pi / 2)
+
+
+def build_harbor_scene(m):
+    env = environment_materials()
+    cube("Harbor water basin", (0, 0, 0.02), (20, 16, 0.12), env["water"])
+    cube("Concrete quay", (0, -4.6, 0.18), (20, 6.2, 0.28), env["concrete"])
+    cube("Cargo pier extension", (-5.8, 1.0, 0.18), (4.0, 8.0, 0.28), env["concrete"])
+    place_builder(build_ship, m, (0.8, 2.0, 0.32), 1.55, 0.0)
+    for row, y in enumerate((-5.3, -3.3)):
+        for index, x in enumerate((-7.2, -4.2, -1.2, 1.8, 4.8, 7.8)):
+            cube("Shipping container", (x, y, 1.05), (2.55, 1.45, 1.45),
+                 m["accent"] if (row + index) % 2 else m["body"], 0.045)
+            for rib in range(1, 8):
+                cube("Container corrugation", (x - 1.2 + rib * 0.30, y - 0.73, 1.05),
+                     (0.035, 0.035, 1.30), env["metal"])
+    for x in (-6.4, -3.4):
+        cube("Gantry crane leg", (x, -0.8, 2.5), (0.28, 0.28, 4.6), env["metal"])
+    cube("Gantry crane top beam", (-4.9, -0.8, 4.82), (3.6, 0.38, 0.34), m["accent"])
+    cube("Crane trolley", (-4.9, -0.8, 4.45), (0.72, 0.72, 0.38), m["dark"])
+    cylinder("Crane lifting cable", (-4.9, -0.8, 3.45), 0.025, 1.7, m["dark"], vertices=12)
+    cube("Crane spreader", (-4.9, -0.8, 2.55), (1.8, 0.18, 0.14), m["light"])
+    for x in (-8.8, 8.8):
+        cylinder("Quay bollard", (x, -3.0, 0.42), 0.12, 0.48, env["metal"])
+
+
+def build_industrial_scene(m):
+    env = environment_materials()
+    cube("Industrial site foundation", (0, 0, 0.08), (19, 18, 0.16), env["concrete"])
+    cube("Factory access road", (0, -5.8, 0.18), (19, 3.0, 0.08), env["asphalt"])
+    for x in range(-8, 9, 2):
+        cube("Factory road marking", (x, -5.8, 0.235), (0.95, 0.07, 0.018), env["marking"])
+    cube("Main factory hall", (-2.8, 2.0, 2.05), (8.0, 5.0, 3.8), m["body"], 0.10)
+    cube("Factory roof ridge", (-2.8, 2.0, 4.02), (8.3, 5.3, 0.22), m["accent"], 0.04)
+    for x in (-5.8, -3.8, -1.8, 0.2):
+        cube("Factory skylight", (x, 2.0, 4.16), (1.0, 4.1, 0.08), m["glass"], 0.025)
+    for x in (3.8, 6.8):
+        cylinder("Process storage silo", (x, 2.1, 2.0), 1.05, 3.7, env["metal"])
+        cone("Silo roof", (x, 2.1, 4.0), 1.05, 0.08, 0.65, m["accent"])
+        cylinder("Silo outlet", (x, 2.1, 0.48), 0.22, 0.8, env["metal"])
+    for x, height in ((-7.2, 4.0), (-5.6, 5.0)):
+        cylinder("Factory exhaust stack", (x, 5.0, height * 0.5 + 0.2),
+                 0.32, height, env["metal"])
+        torus("Stack safety rim", (x, 5.0, height + 0.2), 0.34, 0.07, m["accent"])
+    for z in (1.0, 1.45, 1.9):
+        cylinder("Process pipe", (2.3, 2.0, z), 0.09, 5.4, env["metal"], (0, math.pi / 2, 0))
+    for x in (-7.0, -4.0, -1.0, 2.0, 5.0, 8.0):
+        add_street_lamp(x, -7.2, m, 2.7)
+    place_builder(build_car, m, (5.8, -5.8, 0.20), 0.52, math.pi / 2)
+
+
+
 BUILDERS = {
+    "airport_scene": build_airport_scene,
+    "city_scene": build_city_scene,
+    "harbor_scene": build_harbor_scene,
+    "industrial_scene": build_industrial_scene,
     "aircraft": build_aircraft,
     "building": build_building,
     "car": build_car,

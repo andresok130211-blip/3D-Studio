@@ -79,8 +79,6 @@ def build_starter_scene(prompt, style, quality):
     bpy.ops.object.delete(use_global=False)
 
     floor_mat = material("Studio | graphite", (0.025, 0.034, 0.052), 0.28, 0.3)
-    hero_mat = material("Hero | satin titanium", (0.32, 0.48, 0.62), 0.72, 0.22)
-    accent_mat = material("Accent | warm copper", (0.8, 0.27, 0.09), 0.62, 0.24)
     pedestal_mat = material("Pedestal | dark anodized metal", (0.055, 0.075, 0.10), 0.78, 0.25)
 
     bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -0.72))
@@ -298,6 +296,12 @@ def export_all(scene, out_dir, name, prompt, model_kind, style, quality):
         "formats": ["blend", "glb", "gltf", "fbx", "obj", "stl", "png"],
         "render_engine": scene.render.engine,
         "preview_resolution": [1920, 1440],
+        "model_dimensions": {
+            "x": round(float(scene["model_size"][0]), 4),
+            "y": round(float(scene["model_size"][1]), 4),
+            "z": round(float(scene["model_size"][2]), 4),
+            "units": "Blender units"
+        },
         "model_statistics": stats,
         "files": {os.path.basename(path): os.path.getsize(path) for path in required},
         "note": "Procedural template-based model generated from the supplied text prompt. Complex free-form concepts may need a dedicated AI 3D service."

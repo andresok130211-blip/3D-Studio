@@ -6,6 +6,9 @@ on:
       - main
     paths:
       - "blender/scripts/**"
+      - "blender/schemas/**"
+      - "examples/ai_task.example.json"
+      - "docs/AI_AGENT_PROTOCOL.md"
       - ".github/workflows/scene-template-tests.yml"
   workflow_dispatch:
 

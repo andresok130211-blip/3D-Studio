@@ -23,7 +23,7 @@ Template mode is only an optional fast-start feature. The project also has a **n
 
 Choose **Actions → Cloud 3D Studio → Run workflow → Project mode: native**. The optional `operations_json` field accepts a list of scene-editing commands. Supported operations currently include:
 
-- Create and transform mesh primitives; duplicate, delete and join objects.
+- Create and transform mesh primitives or arbitrary vertex/face meshes; edit individual vertices; create 3D curves and paths; duplicate, delete and join objects.
 - Add, configure and apply Bevel, Subdivision, Solidify, Mirror, Array, Weighted Normal, Decimate and Smooth modifiers.
 - Create and assign physically based materials; add 3D text.
 - Create collections and move objects between collections; change object origins.

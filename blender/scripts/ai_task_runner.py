@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from operation_catalog import validate_operation_batch
+from operation_catalog import OPERATIONS, validate_operation_batch
 from scene_api import apply_operations
 from scene_introspection import build_scene_report
 
@@ -68,6 +68,21 @@ def _verify(report, criteria):
     return {"passed": not errors, "checks": len(criteria), "errors": errors}
 
 
+def _approval_preflight(operations, approved_effects):
+    if not isinstance(approved_effects, list) or any(not isinstance(item, str) for item in approved_effects):
+        raise ValueError("approved_effects must be an array of effect names")
+    required = sorted({
+        OPERATIONS[item.get("op")]["effect"]
+        for item in operations.get("operations", [])
+        if isinstance(item, dict) and item.get("op") in OPERATIONS
+        and OPERATIONS[item.get("op")]["effect"] in {"destructive", "external_io"}
+    })
+    missing = [effect for effect in required if effect not in approved_effects]
+    if missing:
+        raise ValueError("Explicit approval required for effects: " + ", ".join(missing))
+    return {"required_effects": required, "approved_effects": sorted(set(approved_effects)), "passed": True}
+
+
 def run_ai_task(task):
     """Run one task envelope against the current Blender scene."""
     if not isinstance(task, dict):
@@ -78,6 +93,8 @@ def run_ai_task(task):
     preflight = validate_operation_batch(operations)
     if not preflight["valid"]:
         raise ValueError("AI task preflight failed: " + json.dumps(preflight["errors"]))
+
+    approval = _approval_preflight(operations, task.get("approved_effects", []))
 
     task_id = str(task.get("task_id", "blender-task"))[:100]
     acceptance = task.get("acceptance", {})
@@ -96,7 +113,7 @@ def run_ai_task(task):
         "status": "verified" if verification["passed"] else "verification_failed",
         "created_at": datetime.now(timezone.utc).isoformat(),
         "blender_version": bpy.app.version_string,
-        "preflight": preflight,
+        "preflight": {**preflight, "approval": approval},
         "execution": {"status": "completed", "operation_count": len(execution), "results": execution},
         "verification": verification,
         "scene_before": {

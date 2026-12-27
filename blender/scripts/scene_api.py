@@ -3,6 +3,7 @@
 This module uses Blender's native bpy data model and operators. It is deliberately
 not a catalogue of prebuilt models: it applies editable scene operations.
 """
+import hmac
 import math
 import uuid
 import bpy
@@ -111,6 +112,14 @@ def _mesh_edit(op):
     if obj.type != "MESH":
         raise ValueError("Topology editing requires a mesh object")
     action = str(op.get("action", "")).lower()
+    expected_fingerprint = op.get("expected_mesh_fingerprint")
+    if expected_fingerprint is not None:
+        if not isinstance(expected_fingerprint, str) or len(expected_fingerprint) != 64:
+            raise ValueError("expected_mesh_fingerprint must be a SHA-256 hex string")
+        from mesh_geometry_inspection import mesh_data_fingerprint
+        actual_fingerprint = mesh_data_fingerprint(obj)
+        if not hmac.compare_digest(expected_fingerprint.lower(), actual_fingerprint):
+            raise ValueError("Mesh snapshot is stale; inspect the object again before topology editing")
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     bm.verts.ensure_lookup_table()
@@ -296,9 +305,11 @@ def _mesh_edit(op):
         bm.normal_update()
         bm.to_mesh(obj.data)
         obj.data.update()
+        from mesh_geometry_inspection import mesh_data_fingerprint
         return {"action": action, "changed_elements": changed,
                 "vertices": len(obj.data.vertices), "edges": len(obj.data.edges),
-                "faces": len(obj.data.polygons)}
+                "faces": len(obj.data.polygons),
+                "mesh_fingerprint": mesh_data_fingerprint(obj)}
     finally:
         bm.free()
 

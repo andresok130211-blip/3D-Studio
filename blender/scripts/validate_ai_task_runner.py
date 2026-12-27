@@ -19,6 +19,9 @@ def main():
             "required_objects": ["AI Contract Cube"],
             "object_types": {"AI Contract Cube": "MESH"},
             "minimum_faces": {"AI Contract Cube": 6},
+            "minimum_vertices": {"AI Contract Cube": 8},
+            "maximum_non_manifold_edges": {"AI Contract Cube": 0},
+            "require_uvs": ["AI Contract Cube"],
             "min_mesh_count": 1,
         },
     }

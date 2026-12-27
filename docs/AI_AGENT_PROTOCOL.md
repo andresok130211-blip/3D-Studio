@@ -12,7 +12,7 @@ The protocol is designed to be usable by ChatGPT and by other agents that can ex
 2. **Inspect** — run `scene_introspection.build_scene_report()` against the current scene. Never assume object names, dimensions, materials, or topology.
 3. **Plan** — prepare an ordered `operations` batch. Include expected changes and identify destructive steps.
 4. **Preflight** — call `operation_catalog.validate_operation_batch()`. Stop if it reports errors. Ask for approval before destructive edits, overwrites, or external file imports when the user's intent does not clearly authorize them.
-5. **Execute** — pass the batch to `scene_api.apply_operations()`. Operations execute sequentially; a later failure does not automatically roll back earlier successful operations.
+5. **Approve and execute** — include `approved_effects` in the task envelope for any batch containing `destructive` or `external_io` operations. The runner rejects those batches before scene mutation unless the matching effect is explicitly approved. Then it passes the batch to `scene_api.apply_operations()`. Operations execute sequentially; a later failure does not automatically roll back earlier successful operations.
 6. **Inspect again** — create a fresh scene report and compare it with the original snapshot.
 7. **Verify** — evaluate task acceptance criteria, geometry diagnostics, material assignments, UVs, camera/light setup, and render settings.
 8. **Preview** — render a preview and inspect it. A successful script exit is not proof that the visual result is correct.
@@ -43,7 +43,7 @@ if not result["valid"]:
     raise ValueError(result["errors"])
 ```
 
-This first preflight layer checks operation names and required keys only. It does not replace Blender runtime validation, file permission checks, path sandboxing, or scene-specific validation.
+This first preflight layer checks operation names and required keys only. The task runner additionally requires explicit effect-level approval for `destructive` and `external_io` operations. For example, a task that intentionally deletes an object must include `"approved_effects": ["destructive"]`. This is a task-level authorization gate, not a substitute for user identity, operating-system file permissions, path sandboxing, or scene-specific validation.
 
 ## Node graph inspection contract
 

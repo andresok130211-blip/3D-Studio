@@ -112,6 +112,8 @@ def build_starter_scene(prompt, style, quality):
     pedestal.dimensions = (max(1.8, size.x + 0.65), max(1.8, size.y + 0.65), 0.22)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     pedestal.data.materials.append(pedestal_mat)
+    if hasattr(pedestal.data, "use_auto_smooth"):
+        pedestal.data.use_auto_smooth = True
     bevel = pedestal.modifiers.new("Machined edge highlights", "BEVEL")
     bevel.width = 0.055
     bevel.segments = 4

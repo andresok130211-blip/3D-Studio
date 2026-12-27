@@ -8,6 +8,30 @@ on:
         required: true
         default: "my-3d-project"
         type: string
+      prompt:
+        description: "Describe the 3D model in English or Russian"
+        required: true
+        default: "modern passenger aircraft"
+        type: string
+      style:
+        description: "Visual material style"
+        required: true
+        default: "realistic"
+        type: choice
+        options:
+          - realistic
+          - colorful
+          - minimal
+          - industrial
+      quality:
+        description: "Render quality (higher quality takes longer)"
+        required: true
+        default: "high"
+        type: choice
+        options:
+          - draft
+          - high
+          - ultra
 
 permissions:
   contents: read
@@ -47,7 +71,10 @@ jobs:
         run: |
           mkdir -p output
           export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
-          blender --background --factory-startup --python-exit-code 1 --python blender/scripts/build_scene.py -- --output-dir output --name "${{ steps.names.outputs.value }}"
+          PROMPT="${{ inputs.prompt }}"
+          STYLE="${{ inputs.style }}"
+          QUALITY="${{ inputs.quality }}"
+          blender --background --factory-startup --python-exit-code 1 --python blender/scripts/build_scene.py -- --output-dir output --name "${{ steps.names.outputs.value }}" --prompt "$PROMPT" --style "$STYLE" --quality "$QUALITY"
 
       - name: Upload project files
         uses: actions/upload-artifact@v4

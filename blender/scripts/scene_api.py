@@ -1,0 +1,301 @@
+"""General-purpose Blender scene operations for Cloud 3D Studio.
+
+This module uses Blender's native bpy data model and operators. It is deliberately
+not a catalogue of prebuilt models: it applies editable scene operations.
+"""
+import math
+import bpy
+from mathutils import Vector
+
+MAX_OPERATIONS = 250
+PRIMITIVES = {"CUBE", "UV_SPHERE", "ICO_SPHERE", "CYLINDER", "CONE", "TORUS", "PLANE"}
+MODIFIERS = {
+    "BEVEL": "BEVEL",
+    "SUBSURF": "SUBSURF",
+    "SOLIDIFY": "SOLIDIFY",
+    "MIRROR": "MIRROR",
+    "ARRAY": "ARRAY",
+    "WEIGHTED_NORMAL": "WEIGHTED_NORMAL",
+    "DECIMATE": "DECIMATE",
+    "SMOOTH": "SMOOTH",
+}
+ALLOWED_ENGINES = {"BLENDER_EEVEE_NEXT", "BLENDER_EEVEE", "CYCLES"}
+
+
+def _vec(value, default):
+    if value is None:
+        return tuple(default)
+    if not isinstance(value, (list, tuple)) or len(value) != 3:
+        raise ValueError("3D vectors must contain exactly three numbers")
+    result = tuple(float(v) for v in value)
+    if not all(math.isfinite(v) for v in result):
+        raise ValueError("Vector values must be finite")
+    return result
+
+
+def _object(name):
+    obj = bpy.data.objects.get(str(name))
+    if obj is None:
+        raise ValueError("Object not found: " + str(name))
+    return obj
+
+
+def _material(spec):
+    name = str(spec.get("name", "Studio Material"))[:80]
+    color = spec.get("color", [0.8, 0.8, 0.8, 1.0])
+    if not isinstance(color, (list, tuple)) or len(color) not in (3, 4):
+        raise ValueError("Material color must be RGB or RGBA")
+    rgba = tuple(float(v) for v in color)
+    if len(rgba) == 3:
+        rgba += (1.0,)
+    if any(v < 0 or v > 1 or not math.isfinite(v) for v in rgba):
+        raise ValueError("Material color channels must be between 0 and 1")
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    mat.diffuse_color = rgba
+    mat.use_nodes = True
+    shader = mat.node_tree.nodes.get("Principled BSDF")
+    if shader:
+        shader.inputs["Base Color"].default_value = rgba
+        shader.inputs["Metallic"].default_value = max(0.0, min(1.0, float(spec.get("metallic", 0.0))))
+        shader.inputs["Roughness"].default_value = max(0.0, min(1.0, float(spec.get("roughness", 0.4))))
+    return mat
+
+
+def _add_primitive(op):
+    kind = str(op.get("primitive", "CUBE")).upper()
+    if kind not in PRIMITIVES:
+        raise ValueError("Unsupported primitive: " + kind)
+    location = _vec(op.get("location"), (0, 0, 0))
+    rotation = _vec(op.get("rotation"), (0, 0, 0))
+    scale = _vec(op.get("scale"), (1, 1, 1))
+    if kind == "CUBE":
+        bpy.ops.mesh.primitive_cube_add(size=float(op.get("size", 2.0)), location=location, rotation=rotation)
+    elif kind == "UV_SPHERE":
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=int(op.get("segments", 32)), ring_count=int(op.get("rings", 16)), radius=float(op.get("radius", 1.0)), location=location, rotation=rotation)
+    elif kind == "ICO_SPHERE":
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=int(op.get("subdivisions", 2)), radius=float(op.get("radius", 1.0)), location=location, rotation=rotation)
+    elif kind == "CYLINDER":
+        bpy.ops.mesh.primitive_cylinder_add(vertices=int(op.get("vertices", 32)), radius=float(op.get("radius", 1.0)), depth=float(op.get("depth", 2.0)), location=location, rotation=rotation)
+    elif kind == "CONE":
+        bpy.ops.mesh.primitive_cone_add(vertices=int(op.get("vertices", 32)), radius1=float(op.get("radius1", 1.0)), radius2=float(op.get("radius2", 0.0)), depth=float(op.get("depth", 2.0)), location=location, rotation=rotation)
+    elif kind == "TORUS":
+        bpy.ops.mesh.primitive_torus_add(major_segments=int(op.get("major_segments", 48)), minor_segments=int(op.get("minor_segments", 12)), major_radius=float(op.get("major_radius", 1.0)), minor_radius=float(op.get("minor_radius", 0.25)), location=location, rotation=rotation)
+    else:
+        bpy.ops.mesh.primitive_plane_add(size=float(op.get("size", 2.0)), location=location, rotation=rotation)
+    obj = bpy.context.object
+    obj.name = str(op.get("name", kind.title()))[:80]
+    obj.scale = scale
+    return obj
+
+
+def _apply_modifier(op):
+    obj = _object(op.get("object"))
+    if obj.type != "MESH":
+        raise ValueError("Modifiers in this operation require a mesh object")
+    kind = str(op.get("modifier", "BEVEL")).upper()
+    if kind not in MODIFIERS:
+        raise ValueError("Unsupported modifier: " + kind)
+    modifier = obj.modifiers.new(str(op.get("name", kind.title()))[:80], MODIFIERS[kind])
+    settings = op.get("settings", {})
+    if not isinstance(settings, dict):
+        raise ValueError("Modifier settings must be an object")
+    allowed = {
+        "BEVEL": {"width", "segments", "limit_method", "angle_limit"},
+        "SUBSURF": {"levels", "render_levels", "subdivision_type"},
+        "SOLIDIFY": {"thickness", "offset"},
+        "MIRROR": {"use_axis", "use_clip", "use_mirror_merge"},
+        "ARRAY": {"count", "relative_offset_displace", "use_relative_offset"},
+        "WEIGHTED_NORMAL": {"keep_sharp", "weight"},
+        "DECIMATE": {"ratio", "decimate_type"},
+        "SMOOTH": {"factor", "iterations"},
+    }[kind]
+    for key, value in settings.items():
+        if key not in allowed or not hasattr(modifier, key):
+            raise ValueError("Unsupported setting for " + kind + ": " + str(key))
+        setattr(modifier, key, value)
+    return modifier
+
+
+def apply_operations(spec):
+    """Apply a bounded, explicit list of editable operations to the current scene."""
+    if not isinstance(spec, dict):
+        raise ValueError("Scene operations must be a JSON object")
+    operations = spec.get("operations", [])
+    if not isinstance(operations, list) or len(operations) > MAX_OPERATIONS:
+        raise ValueError("operations must be a list with at most %d entries" % MAX_OPERATIONS)
+    results = []
+    for index, op in enumerate(operations):
+        if not isinstance(op, dict):
+            raise ValueError("Operation %d must be an object" % index)
+        action = str(op.get("op", "")).lower()
+
+        if action == "add_primitive":
+            obj = _add_primitive(op)
+            results.append({"op": action, "object": obj.name})
+
+        elif action == "transform":
+            obj = _object(op.get("object"))
+            if "location" in op:
+                obj.location = _vec(op["location"], obj.location)
+            if "rotation_deg" in op:
+                obj.rotation_euler = tuple(math.radians(v) for v in _vec(op["rotation_deg"], (0, 0, 0)))
+            if "scale" in op:
+                obj.scale = _vec(op["scale"], obj.scale)
+            results.append({"op": action, "object": obj.name})
+
+        elif action == "duplicate":
+            source = _object(op.get("object"))
+            copy = source.copy()
+            if source.data:
+                copy.data = source.data.copy()
+            copy.name = str(op.get("new_name", source.name + " Copy"))[:80]
+            bpy.context.collection.objects.link(copy)
+            copy.location = source.location + Vector(_vec(op.get("offset"), (1, 0, 0)))
+            results.append({"op": action, "object": copy.name})
+
+        elif action == "delete":
+            obj = _object(op.get("object"))
+            name = obj.name
+            bpy.data.objects.remove(obj, do_unlink=True)
+            results.append({"op": action, "object": name})
+
+        elif action == "join":
+            names = op.get("objects", [])
+            objects = [_object(name) for name in names]
+            if len(objects) < 2 or any(obj.type != "MESH" for obj in objects):
+                raise ValueError("Join requires at least two mesh objects")
+            bpy.ops.object.select_all(action="DESELECT")
+            for obj in objects:
+                obj.select_set(True)
+            bpy.context.view_layer.objects.active = objects[0]
+            bpy.ops.object.join()
+            objects[0].name = str(op.get("name", objects[0].name))[:80]
+            results.append({"op": action, "object": objects[0].name})
+
+        elif action == "add_modifier":
+            modifier = _apply_modifier(op)
+            results.append({"op": action, "modifier": modifier.name, "object": op.get("object")})
+
+        elif action == "apply_modifier":
+            obj = _object(op.get("object"))
+            modifier = obj.modifiers.get(str(op.get("name", "")))
+            if modifier is None:
+                raise ValueError("Modifier not found on %s: %s" % (obj.name, op.get("name")))
+            bpy.context.view_layer.objects.active = obj
+            obj.select_set(True)
+            bpy.ops.object.modifier_apply(modifier=modifier.name)
+            results.append({"op": action, "object": obj.name})
+
+        elif action == "set_material":
+            obj = _object(op.get("object"))
+            mat = _material(op)
+            if obj.type not in {"MESH", "CURVE", "FONT"}:
+                raise ValueError("Material assignment requires mesh, curve or text")
+            if len(obj.data.materials):
+                obj.data.materials[0] = mat
+            else:
+                obj.data.materials.append(mat)
+            results.append({"op": action, "object": obj.name, "material": mat.name})
+
+        elif action == "add_text":
+            bpy.ops.object.text_add(location=_vec(op.get("location"), (0, 0, 0)))
+            obj = bpy.context.object
+            obj.name = str(op.get("name", "Text"))[:80]
+            obj.data.body = str(op.get("text", "Text"))[:2000]
+            obj.data.size = float(op.get("size", 1.0))
+            obj.data.extrude = float(op.get("extrude", 0.0))
+            results.append({"op": action, "object": obj.name})
+
+        elif action == "add_light":
+            kind = str(op.get("type", "AREA")).upper()
+            if kind not in {"POINT", "SUN", "SPOT", "AREA"}:
+                raise ValueError("Unsupported light type: " + kind)
+            bpy.ops.object.light_add(type=kind, location=_vec(op.get("location"), (4, -4, 5)))
+            obj = bpy.context.object
+            obj.name = str(op.get("name", kind.title() + " Light"))[:80]
+            obj.data.energy = float(op.get("energy", 1000))
+            obj.data.color = _vec(op.get("color"), (1, 1, 1))
+            if kind == "AREA":
+                obj.data.shape = "DISK"
+                obj.data.size = float(op.get("size", 4.0))
+            results.append({"op": action, "object": obj.name})
+
+        elif action == "add_camera":
+            bpy.ops.object.camera_add(location=_vec(op.get("location"), (7, -7, 5)))
+            obj = bpy.context.object
+            obj.name = str(op.get("name", "Scene Camera"))[:80]
+            obj.data.lens = float(op.get("lens", 50))
+            target = Vector(_vec(op.get("target"), (0, 0, 0)))
+            obj.rotation_euler = (target - obj.location).to_track_quat("-Z", "Y").to_euler()
+            bpy.context.scene.camera = obj
+            results.append({"op": action, "object": obj.name})
+
+        elif action == "keyframe":
+            obj = _object(op.get("object"))
+            frame = int(op.get("frame", 1))
+            if frame < 1 or frame > 100000:
+                raise ValueError("Keyframe must be between 1 and 100000")
+            for key in ("location", "rotation_deg", "scale"):
+                if key in op:
+                    value = _vec(op[key], (0, 0, 0))
+                    if key == "location":
+                        obj.location = value
+                        obj.keyframe_insert(data_path="location", frame=frame)
+                    elif key == "rotation_deg":
+                        obj.rotation_euler = tuple(math.radians(v) for v in value)
+                        obj.keyframe_insert(data_path="rotation_euler", frame=frame)
+                    else:
+                        obj.scale = value
+                        obj.keyframe_insert(data_path="scale", frame=frame)
+            bpy.context.scene.frame_end = max(bpy.context.scene.frame_end, frame)
+            results.append({"op": action, "object": obj.name, "frame": frame})
+
+        elif action == "uv_smart_project":
+            obj = _object(op.get("object"))
+            if obj.type != "MESH":
+                raise ValueError("UV unwrap requires a mesh")
+            bpy.ops.object.select_all(action="DESELECT")
+            obj.select_set(True)
+            bpy.context.view_layer.objects.active = obj
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT")
+            bpy.ops.uv.smart_project(island_margin=float(op.get("island_margin", 0.02)))
+            bpy.ops.object.mode_set(mode="OBJECT")
+            results.append({"op": action, "object": obj.name})
+
+        elif action == "shade_smooth":
+            obj = _object(op.get("object"))
+            if obj.type != "MESH":
+                raise ValueError("Smooth shading requires a mesh")
+            for polygon in obj.data.polygons:
+                polygon.use_smooth = True
+            results.append({"op": action, "object": obj.name})
+
+        elif action == "set_render":
+            scene = bpy.context.scene
+            engine = str(op.get("engine", scene.render.engine))
+            if engine not in ALLOWED_ENGINES:
+                raise ValueError("Unsupported render engine: " + engine)
+            scene.render.engine = engine
+            scene.render.resolution_x = max(16, min(8192, int(op.get("resolution_x", scene.render.resolution_x))))
+            scene.render.resolution_y = max(16, min(8192, int(op.get("resolution_y", scene.render.resolution_y))))
+            scene.render.resolution_percentage = max(1, min(100, int(op.get("percentage", 100))))
+            if engine == "CYCLES":
+                scene.cycles.samples = max(1, min(4096, int(op.get("samples", 64))))
+            elif hasattr(scene, "eevee"):
+                scene.eevee.taa_render_samples = max(1, min(4096, int(op.get("samples", 64))))
+            results.append({"op": action, "engine": engine})
+
+        elif action == "set_units":
+            unit = str(op.get("system", "METRIC")).upper()
+            if unit not in {"NONE", "METRIC", "IMPERIAL"}:
+                raise ValueError("Unsupported unit system")
+            bpy.context.scene.unit_settings.system = unit
+            bpy.context.scene.unit_settings.scale_length = float(op.get("scale_length", 1.0))
+            results.append({"op": action, "system": unit})
+
+        else:
+            raise ValueError("Unknown scene operation at index %d: %s" % (index, action))
+
+    bpy.context.view_layer.update()
+    return results

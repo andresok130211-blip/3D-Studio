@@ -207,6 +207,66 @@ def apply_operations(spec):
                 obj.scale = _vec(op["scale"], obj.scale)
             results.append({"op": action, "object": obj.name})
 
+        elif action == "rename":
+            obj = _object(op.get("object"))
+            new_name = str(op.get("new_name", "")).strip()
+            if not new_name:
+                raise ValueError("rename requires a non-empty new_name")
+            old_name = obj.name
+            obj.name = new_name[:80]
+            results.append({"op": action, "old_name": old_name, "object": obj.name})
+
+        elif action == "set_dimensions":
+            obj = _object(op.get("object"))
+            dimensions = _vec(op.get("dimensions"), tuple(obj.dimensions))
+            if any(value <= 0 for value in dimensions):
+                raise ValueError("Object dimensions must be positive")
+            bpy.context.view_layer.update()
+            current = tuple(obj.dimensions)
+            for axis in range(3):
+                if current[axis] > 1e-8:
+                    obj.scale[axis] *= dimensions[axis] / current[axis]
+                else:
+                    raise ValueError("Cannot resize an object with a zero-sized axis")
+            results.append({"op": action, "object": obj.name, "dimensions": list(dimensions)})
+
+        elif action == "set_visibility":
+            obj = _object(op.get("object"))
+            visible = bool(op.get("visible", True))
+            obj.hide_viewport = not visible
+            obj.hide_render = not visible
+            results.append({"op": action, "object": obj.name, "visible": visible})
+
+        elif action == "set_parent":
+            child = _object(op.get("object"))
+            parent_name = op.get("parent")
+            parent = _object(parent_name) if parent_name else None
+            world_matrix = child.matrix_world.copy()
+            child.parent = parent
+            child.matrix_world = world_matrix
+            results.append({"op": action, "object": child.name, "parent": parent.name if parent else None})
+
+        elif action == "assign_material_faces":
+            obj = _object(op.get("object"))
+            if obj.type != "MESH":
+                raise ValueError("Face material assignment requires a mesh")
+            mat = _material(op)
+            existing = obj.data.materials.find(mat.name)
+            if existing < 0:
+                obj.data.materials.append(mat)
+                material_index = len(obj.data.materials) - 1
+            else:
+                material_index = existing
+            face_indices = op.get("faces", [])
+            if not isinstance(face_indices, list) or not face_indices:
+                raise ValueError("assign_material_faces requires face indices")
+            for face_index in face_indices:
+                face_index = int(face_index)
+                if face_index < 0 or face_index >= len(obj.data.polygons):
+                    raise ValueError("Face index out of range: " + str(face_index))
+                obj.data.polygons[face_index].material_index = material_index
+            results.append({"op": action, "object": obj.name, "material": mat.name, "faces": len(face_indices)})
+
         elif action == "duplicate":
             source = _object(op.get("object"))
             copy = source.copy()

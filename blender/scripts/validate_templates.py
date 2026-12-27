@@ -15,7 +15,7 @@ PROMPTS = {
     "harbor_scene": "seaport harbor scene",
     "industrial_scene": "factory complex",
     "aircraft": "passenger airplane",
-    "building": "airport terminal building",
+    "building": "modern office building",
     "car": "modern car",
     "ship": "passenger ship",
     "tree": "pine tree",

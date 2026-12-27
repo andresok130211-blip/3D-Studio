@@ -149,6 +149,7 @@ def run_ai_task(task):
         "schema_version": TASK_SCHEMA_VERSION,
         "report_kind": "blender_ai_task_result",
         "task_id": task_id,
+        "task": str(task.get("task", ""))[:4000],
         "status": "verified" if verification["passed"] else "verification_failed",
         "created_at": datetime.now(timezone.utc).isoformat(),
         "blender_version": bpy.app.version_string,

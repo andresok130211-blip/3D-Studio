@@ -26,7 +26,13 @@ jobs:
         run: |
           cp remote-desktop/.env.example remote-desktop/.env
           sed -i 's|blender.example.com|localhost|' remote-desktop/.env
-          sed -i "s|\\$2a\\$14\\$REPLACE_WITH_CADDY_HASH|\\$2a\\$14\\$testhash|" remote-desktop/.env
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("remote-desktop/.env")
+          text = p.read_text()
+          text = text.replace("$2a$14$REPLACE_WITH_CADDY_HASH", "$2a$14$testhash")
+          p.write_text(text)
+          PY
           docker compose --env-file remote-desktop/.env -f remote-desktop/docker-compose.yml config --quiet
           rm remote-desktop/.env
       - name: Build remote desktop image

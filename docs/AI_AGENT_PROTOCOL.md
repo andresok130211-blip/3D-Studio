@@ -172,3 +172,6 @@ The native mesh_edit action family also supports:
 - flip_normals: reverse winding for the complete mesh or supplied face indices.
 
 These are native editable mesh operations implemented through BMesh, not pre-rendered geometry. The assign_ai_ids operation is also implemented by the executor and can safely be repeated: it adds identifiers only to objects that do not already have them. Obtain edge and face indices from a fresh scene inspection before sending topology edits.
+### Geometry Nodes initialization
+
+When the AI bridge first targets an existing Geometry Nodes modifier that has no node group, the adapter creates a GeometryNodeTree with matching Geometry input and output sockets plus a pass-through Group Input to Group Output link. Agents can then insert and connect actual Geometry Nodes, keeping the modifier executable while the graph is being built. Existing node groups are not reset.

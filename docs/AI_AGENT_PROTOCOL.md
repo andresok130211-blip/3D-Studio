@@ -25,6 +25,34 @@ Agents should submit a JSON task that follows `schemas/ai-task.schema.json`. A c
 
 The runtime is deterministic execution and verification infrastructure; it does not itself contain or impersonate an LLM. ChatGPT or another agent is responsible for interpreting the user's request and planning the JSON task.
 
+## AI task envelope
+
+The canonical JSON contract is `blender/schemas/ai_task.schema.json`; a working example is `examples/ai_task.example.json`.
+
+A task contains:
+- `schema_version` — currently `1.0`;
+- `task_id` — stable identifier for logs and multi-agent handoff;
+- `task` — concise natural-language goal;
+- `operations.operations` — ordered native Blender operation objects;
+- `acceptance` — measurable conditions checked after execution.
+
+Supported acceptance checks currently include required object names and types, minimum object/mesh counts, minimum face counts per object, forbidden scene diagnostic codes, and required active camera/light. The runner returns a structured `blender_ai_task_result` with preflight, execution, verification, and before/after scene summaries.
+
+Run a task inside Blender:
+
+```python
+import json
+from ai_task_runner import run_ai_task
+
+with open("examples/ai_task.example.json", encoding="utf-8") as handle:
+    task = json.load(handle)
+
+result = run_ai_task(task)
+print(json.dumps(result, indent=2))
+```
+
+The operation catalog remains authoritative for operation names and argument requirements. The JSON Schema describes the portable envelope; Blender runtime validation remains authoritative for scene-specific operation correctness.
+
 ## Discovery contract
 
 Import `blender/scripts/ai_task_runner.py` and call `run_ai_task(task)` to execute and verify a task envelope inside Blender. For operation discovery, import `blender/scripts/operation_catalog.py` and call:

@@ -191,7 +191,7 @@ def build_ship(m):
 
 
 def build_tree(m):
-    cylinder("Tree trunk", (0, 0, 0.7), 0.14, 1.4, m["accent")
+    cylinder("Tree trunk", (0, 0, 0.7), 0.14, 1.4, m["accent"])
     for z, radius in ((1.25, 0.95), (1.95, 0.72), (2.55, 0.48)):
         cone("Evergreen crown", (0, 0, z), radius, 0.04, 1.25, m["body"])
 

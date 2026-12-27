@@ -1,0 +1,54 @@
+name: Cloud 3D Studio
+
+on:
+  workflow_dispatch:
+    inputs:
+      output_name:
+        description: "Name for the exported project (letters, numbers, - and _)"
+        required: true
+        default: "my-3d-project"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloud-3d-studio
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and export 3D scene
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+          blender --version
+
+      - name: Validate output name
+        id: names
+        env:
+          REQUESTED_NAME: ${{ inputs.output_name }}
+        run: |
+          SAFE_NAME="$(printf '%s' "$REQUESTED_NAME" | tr -cd 'A-Za-z0-9_-')"
+          if [ -z "$SAFE_NAME" ]; then SAFE_NAME="3d-project"; fi
+          echo "value=$SAFE_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Build scene and export all formats
+        run: |
+          mkdir -p output
+          blender --background --factory-startup --python-exit-code 1 --python blender/scripts/build_scene.py -- --output-dir output --name "${{ steps.names.outputs.value }}"
+
+      - name: Upload project files
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3d-studio-output
+          path: output/
+          if-no-files-found: error
+          retention-days: 14

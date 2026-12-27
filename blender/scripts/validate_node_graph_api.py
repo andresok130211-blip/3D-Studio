@@ -30,7 +30,29 @@ def main():
     graph = next(item for item in report["graphs"]
                  if item["owner_kind"] == "MATERIAL" and item["owner_name"] == material.name)
     assert graph["node_count"] >= 3 and graph["link_count"] >= 1, graph
-    print("AI NODE GRAPH EDITING PASSED:", result)
+    # Initialize an attached Geometry Nodes modifier with a valid geometry interface.
+    bpy.ops.mesh.primitive_cube_add()
+    cube = bpy.context.object
+    modifier = cube.modifiers.new("AI Geometry", "NODES")
+    gn_result = apply_node_graph_operations({
+        "owner_kind": "GEOMETRY_NODES",
+        "owner_name": cube.name + "/" + modifier.name,
+        "operations": [
+            {"action": "add_node", "node_type": "GeometryNodeTransform",
+             "node_name": "AI Transform"},
+            {"action": "set_input", "node_name": "AI Transform",
+             "socket": "Translation", "value": [0.0, 0.0, 1.0]},
+            {"action": "link", "from_node": "Group Input", "from_socket": "Geometry",
+             "to_node": "AI Transform", "to_socket": "Geometry"},
+            {"action": "link", "from_node": "AI Transform", "from_socket": "Geometry",
+             "to_node": "Group Output", "to_socket": "Geometry"},
+        ],
+    })
+    assert gn_result["operation_count"] == 4, gn_result
+    assert modifier.node_group is not None
+    assert len(modifier.node_group.links) == 2
+    assert modifier.node_group.interface.items_tree, "Geometry interface was not created"
+    print("AI NODE GRAPH EDITING PASSED:", {"material": result, "geometry_nodes": gn_result})
 
 
 if __name__ == "__main__":

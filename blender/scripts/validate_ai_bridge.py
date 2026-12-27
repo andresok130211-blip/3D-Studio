@@ -6,6 +6,7 @@ import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ai_bridge import build_inspection_payload
 from mesh_geometry_inspection import build_mesh_geometry_report
+from scene_api import apply_operations
 
 
 def main():
@@ -16,6 +17,7 @@ def main():
     assert payload["scene"]["scene"]["object_count"] == 1
     assert payload["operation_catalog"]["kind"] == "blender_operation_catalog"
     assert payload["node_graphs"]["report_kind"] == "blender_node_graph_inventory"
+    apply_operations({"operations": [{"op": "assign_ai_ids"}]})
     geometry = build_mesh_geometry_report("Cube", max_elements=3)
     assert geometry["kind"] == "blender_mesh_geometry"
     assert geometry["counts"] == {"vertices": 8, "edges": 12, "faces": 6}

@@ -1,6 +1,7 @@
 {
   "schema_version": "1.0",
   "task_id": "create-a-simple-product-block",
+  "approved_effects": ["destructive"],
   "operations": {
     "operations": [
       {"op": "clear_scene"},

@@ -4,6 +4,7 @@ This module uses Blender's native bpy data model and operators. It is deliberate
 not a catalogue of prebuilt models: it applies editable scene operations.
 """
 import math
+import uuid
 import bpy
 import bmesh
 from mathutils import Vector
@@ -32,6 +33,16 @@ def _vec(value, default):
     if not all(math.isfinite(v) for v in result):
         raise ValueError("Vector values must be finite")
     return result
+
+
+def _ensure_ai_object_id(obj, force_new=False):
+    """Attach a persistent UUID so agents can address objects across renames."""
+    key = "_ai_object_id"
+    current = obj.get(key)
+    if force_new or not isinstance(current, str) or not current:
+        current = str(uuid.uuid4())
+        obj[key] = current
+    return current
 
 
 def _object(name):
@@ -86,6 +97,7 @@ def _add_primitive(op):
     obj = bpy.context.object
     obj.name = str(op.get("name", kind.title()))[:80]
     obj.scale = scale
+    _ensure_ai_object_id(obj)
     return obj
 
 
@@ -254,6 +266,7 @@ def apply_operations(spec):
             obj.location = _vec(op.get("location"), (0, 0, 0))
             obj.rotation_euler = tuple(math.radians(v) for v in _vec(op.get("rotation_deg"), (0, 0, 0)))
             obj.scale = _vec(op.get("scale"), (1, 1, 1))
+            _ensure_ai_object_id(obj)
             results.append({"op": action, "object": obj.name, "vertices": len(clean_vertices), "faces": len(clean_faces)})
 
         elif action == "set_mesh_vertices":
@@ -291,6 +304,7 @@ def apply_operations(spec):
             curve_obj = bpy.data.objects.new(str(op.get("name", "Path"))[:80], curve)
             bpy.context.collection.objects.link(curve_obj)
             curve_obj.location = _vec(op.get("location"), (0, 0, 0))
+            _ensure_ai_object_id(curve_obj)
             results.append({"op": action, "object": curve_obj.name, "points": len(points)})
 
         elif action == "transform":
@@ -369,6 +383,7 @@ def apply_operations(spec):
             if source.data:
                 copy.data = source.data.copy()
             copy.name = str(op.get("new_name", source.name + " Copy"))[:80]
+            _ensure_ai_object_id(copy, force_new=True)
             bpy.context.collection.objects.link(copy)
             copy.location = source.location + Vector(_vec(op.get("offset"), (1, 0, 0)))
             results.append({"op": action, "object": copy.name})
@@ -456,6 +471,8 @@ def apply_operations(spec):
             else:
                 raise ValueError("Supported import formats: GLB, glTF, FBX, OBJ, STL")
             imported = [obj.name for obj in bpy.context.selected_objects]
+            for imported_obj in bpy.context.selected_objects:
+                _ensure_ai_object_id(imported_obj)
             results.append({"op": action, "objects": imported})
 
         elif action == "set_material":
@@ -476,6 +493,7 @@ def apply_operations(spec):
             obj.data.body = str(op.get("text", "Text"))[:2000]
             obj.data.size = float(op.get("size", 1.0))
             obj.data.extrude = float(op.get("extrude", 0.0))
+            _ensure_ai_object_id(obj)
             results.append({"op": action, "object": obj.name})
 
         elif action == "add_light":
@@ -487,6 +505,7 @@ def apply_operations(spec):
             obj.name = str(op.get("name", kind.title() + " Light"))[:80]
             obj.data.energy = float(op.get("energy", 1000))
             obj.data.color = _vec(op.get("color"), (1, 1, 1))
+            _ensure_ai_object_id(obj)
             if kind == "AREA":
                 obj.data.shape = "DISK"
                 obj.data.size = float(op.get("size", 4.0))
@@ -500,6 +519,7 @@ def apply_operations(spec):
             target = Vector(_vec(op.get("target"), (0, 0, 0)))
             obj.rotation_euler = (target - obj.location).to_track_quat("-Z", "Y").to_euler()
             bpy.context.scene.camera = obj
+            _ensure_ai_object_id(obj)
             results.append({"op": action, "object": obj.name})
 
         elif action == "keyframe":

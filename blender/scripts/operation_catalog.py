@@ -11,7 +11,7 @@ OPERATIONS = {
     "clear_scene": {"required": [], "optional": [], "effect": "destructive", "summary": "Remove scene objects."},
     "add_primitive": {"required": ["primitive"], "optional": ["name", "location", "rotation_deg", "scale"], "effect": "create", "summary": "Create a native Blender primitive mesh."},
     "add_mesh": {"required": ["vertices", "faces"], "optional": ["name", "location"], "effect": "create", "summary": "Create a mesh from explicit vertices and polygon index lists."},
-    "mesh_edit": {"required": ["object", "action", "indices"], "optional": ["amount", "segments", "profile", "depth", "offset", "use_even_offset", "use_face_split"], "effect": "topology", "summary": "Edit native mesh topology with bevel, inset, extrusion or vertex dissolve."},
+    "mesh_edit": {"required": ["object", "action"], "optional": ["indices", "amount", "segments", "profile", "depth", "offset", "use_even_offset", "use_face_split", "plane_co", "plane_no", "distance", "clear_inner", "clear_outer"], "effect": "topology", "summary": "Edit native mesh topology with bevel, inset, extrusion, dissolve, edge-loop bridging, plane bisect, and face-normal repair."},
     "set_mesh_vertices": {"required": ["object", "vertices"], "optional": [], "effect": "geometry", "summary": "Set selected mesh vertex coordinates by index."},
     "add_curve": {"required": ["points"], "optional": ["name", "bevel_depth"], "effect": "create", "summary": "Create a poly curve."},
     "transform": {"required": ["object"], "optional": ["location", "rotation_deg", "scale"], "effect": "transform", "summary": "Set object transform components."},

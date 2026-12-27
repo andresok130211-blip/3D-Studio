@@ -31,7 +31,12 @@ jobs:
 
       - name: Compile Python scripts
         run: |
-          python3 -m py_compile blender/scripts/model_factory.py blender/scripts/build_scene.py blender/scripts/validate_templates.py
+          python3 -m py_compile blender/scripts/model_factory.py blender/scripts/scene_api.py blender/scripts/build_scene.py blender/scripts/validate_templates.py blender/scripts/validate_native_api.py
+
+      - name: Validate native Blender editing operations
+        run: |
+          export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
+          blender --background --factory-startup --python-exit-code 1 --python blender/scripts/validate_native_api.py
 
       - name: Validate all model families and environment scenes
         run: |

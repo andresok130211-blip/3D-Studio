@@ -1,0 +1,43 @@
+services:
+  blender:
+    build:
+      context: .
+    restart: unless-stopped
+    environment:
+      DISPLAY: ":0"
+      RESOLUTION: "${RESOLUTION:-1600x1000x24}"
+    volumes:
+      - blender_workspace:/workspace
+      - blender_config:/home/blender/.config/blender
+    shm_size: "2gb"
+    networks:
+      - desktop
+
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - blender
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?Set PUBLIC_DOMAIN in .env}
+      BASIC_AUTH_USER: ${BASIC_AUTH_USER:?Set BASIC_AUTH_USER in .env}
+      BASIC_AUTH_HASH: ${BASIC_AUTH_HASH:?Set BASIC_AUTH_HASH in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - desktop
+
+volumes:
+  blender_workspace:
+  blender_config:
+  caddy_data:
+  caddy_config:
+
+networks:
+  desktop:
+    internal: false

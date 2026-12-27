@@ -47,6 +47,14 @@ def _verify(report, criteria):
         errors.append({"criterion": "min_mesh_count", "expected": minimum_meshes,
                        "actual": actual_meshes})
 
+    minimum_vertices = criteria.get("minimum_vertices", {})
+    for name, expected in minimum_vertices.items():
+        item = objects.get(name)
+        actual = item.get("mesh", {}).get("vertices", 0) if item else 0
+        if actual < int(expected):
+            errors.append({"criterion": "minimum_vertices", "object": name,
+                           "expected": int(expected), "actual": actual})
+
     minimum_faces = criteria.get("minimum_faces", {})
     for name, expected in minimum_faces.items():
         item = objects.get(name)
@@ -54,6 +62,37 @@ def _verify(report, criteria):
         if actual < int(expected):
             errors.append({"criterion": "minimum_faces", "object": name,
                            "expected": int(expected), "actual": actual})
+
+    for name, expected in criteria.get("minimum_material_slots", {}).items():
+        item = objects.get(name)
+        actual = item.get("mesh", {}).get("material_slots", 0) if item else 0
+        if actual < int(expected):
+            errors.append({"criterion": "minimum_material_slots", "object": name,
+                           "expected": int(expected), "actual": actual})
+
+    for name, expected in criteria.get("maximum_non_manifold_edges", {}).items():
+        item = objects.get(name)
+        actual = item.get("mesh", {}).get("non_manifold_edges", 0) if item else 0
+        if actual > int(expected):
+            errors.append({"criterion": "maximum_non_manifold_edges", "object": name,
+                           "maximum": int(expected), "actual": actual})
+
+    for name in criteria.get("require_uvs", []):
+        item = objects.get(name)
+        if item is None or not item.get("mesh", {}).get("uv_layers"):
+            errors.append({"criterion": "require_uvs", "object": name,
+                           "error": "Object is missing or has no UV layer"})
+
+    minimum_light_count = int(criteria.get("min_light_count", 0))
+    actual_light_count = sum(1 for item in objects.values() if item["type"] == "LIGHT")
+    if actual_light_count < minimum_light_count:
+        errors.append({"criterion": "min_light_count", "expected": minimum_light_count,
+                       "actual": actual_light_count})
+
+    required_engine = criteria.get("render_engine")
+    if required_engine and scene["render_engine"] != required_engine:
+        errors.append({"criterion": "render_engine", "expected": required_engine,
+                       "actual": scene["render_engine"]})
 
     forbidden_diagnostics = set(criteria.get("forbid_diagnostics", []))
     for diagnostic in report["diagnostics"]:

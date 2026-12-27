@@ -28,7 +28,7 @@ def main():
             {"op": "apply_modifier", "object": "Test Cube", "name": "Edge bevel"},
             {"op": "set_material", "object": "Test Cube", "name": "Test Alloy", "color": [0.2, 0.4, 0.8, 1], "metallic": 0.7, "roughness": 0.25},
             {"op": "uv_smart_project", "object": "Test Cube"},
-            {"op": "shade_smooth", "object": "Test Sphere"},
+            {"op": "shade_smooth", "object": "Renamed Sphere"},
             {"op": "set_origin", "object": "Test Cube", "mode": "ORIGIN_GEOMETRY"},
             {"op": "create_collection", "name": "Architecture"},
             {"op": "move_to_collection", "object": "Test Cube", "collection": "Architecture"},

@@ -14,7 +14,7 @@ def main():
     assert payload["kind"] == "blender_ai_inspection"
     assert payload["scene"]["scene"]["object_count"] == 1
     assert payload["operation_catalog"]["kind"] == "blender_operation_catalog"
-    assert payload["node_graphs"]["kind"] == "blender_node_graph_inventory"
+    assert payload["node_graphs"]["report_kind"] == "blender_node_graph_inventory"
     print("AI BRIDGE INSPECTION VALIDATION PASSED")
 
 

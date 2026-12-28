@@ -108,12 +108,17 @@ def build_scene_report(max_objects=MAX_REPORTED_OBJECTS):
         diagnostics.append({"severity": "warning", "code": "MISSING_LIGHT",
                             "message": "Scene contains no lights.",
                             "suggested_action": "Add suitable lighting before rendering."})
+    ids_by_object = {}
+    objects_by_id = {}
     for obj in objects:
-        if not obj.get("_ai_object_id"):
+        object_id = obj.get("_ai_object_id")
+        if not isinstance(object_id, str) or not object_id:
             diagnostics.append({"severity": "info", "code": "MISSING_AI_OBJECT_ID",
                                 "object": obj.name,
                                 "message": "Legacy object has no persistent AI identifier.",
-                                "suggested_action": "Use an explicit identity migration before relying on cross-session references."})
+                                "suggested_action": "Run assign_ai_ids before using durable object references."})
+        else:
+            objects_by_id.setdefault(object_id, []).append(obj.name)
         if obj.type == "MESH":
             stats = _mesh_stats(obj)
             if stats["faces"] == 0:
@@ -128,6 +133,12 @@ def build_scene_report(max_objects=MAX_REPORTED_OBJECTS):
                                     "object": obj.name,
                                     "message": "%d edges are not shared by exactly two faces." % stats["non_manifold_edges"],
                                     "suggested_action": "Inspect boundary or non-manifold geometry before fabrication."})
+    duplicate_ids = {key: sorted(names) for key, names in objects_by_id.items() if len(names) > 1}
+    for object_id, names in duplicate_ids.items():
+        diagnostics.append({"severity": "error", "code": "DUPLICATE_AI_OBJECT_ID",
+                            "object_id": object_id, "objects": names,
+                            "message": "Multiple Blender objects share the same AI object ID.",
+                            "suggested_action": "Assign a fresh UUID to all but one object before issuing durable references."})
     reported = objects[:limit]
     result = {
         "schema_version": REPORT_SCHEMA_VERSION,
@@ -157,6 +168,10 @@ def build_scene_report(max_objects=MAX_REPORTED_OBJECTS):
             for collection in sorted(bpy.data.collections, key=lambda value: value.name.lower())
         ],
         "objects": [_object_report(obj) for obj in reported],
+        "object_id_index": {
+            object_id: {"names": sorted(names), "unique": len(names) == 1}
+            for object_id, names in sorted(objects_by_id.items())
+        },
         "diagnostics": diagnostics,
         "truncated": len(objects) > limit,
     }

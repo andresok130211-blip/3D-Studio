@@ -63,7 +63,35 @@ def main():
     })
     assert approved["preflight"]["approval"]["passed"]
     assert bpy.context.scene.objects.get("AI Contract Cube") is None
-    print("AI TASK RUNNER VALIDATION PASSED:", result["task_id"])
+
+    # Nested node deletion must be discovered by task preflight and receive
+    # the same task-level approval as scene object deletion.
+    material = bpy.data.materials.new("AI Approval Material")
+    material.use_nodes = True
+    removable = material.node_tree.nodes.new("ShaderNodeMath")
+    removable.name = "Approval Test Node"
+    node_task = {
+        "task_id": "ci-node-delete-approval",
+        "operations": {"operations": [{
+            "op": "node_graph_edit",
+            "owner_kind": "MATERIAL",
+            "owner_name": material.name,
+            "operations": [{"action": "remove_node", "node_name": removable.name}],
+        }]},
+    }
+    try:
+        run_ai_task(node_task)
+    except ValueError as exc:
+        assert "Explicit approval required" in str(exc), str(exc)
+    else:
+        raise AssertionError("Nested destructive node edit must require task approval")
+    assert material.node_tree.nodes.get("Approval Test Node") is not None
+
+    node_task["approved_effects"] = ["destructive"]
+    node_result = run_ai_task(node_task)
+    assert node_result["preflight"]["approval"]["required_effects"] == ["destructive"]
+    assert material.node_tree.nodes.get("Approval Test Node") is None
+    print("AI TASK RUNNER VALIDATION PASSED:", result["task_id"], node_result["task_id"])
 
 
 if __name__ == "__main__":

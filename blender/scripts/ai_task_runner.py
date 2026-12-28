@@ -23,6 +23,22 @@ def _verify(report, criteria):
     errors = []
     scene = report["scene"]
     objects = {item["name"]: item for item in report["objects"]}
+    objects_by_id = {item["id"]: item for item in report["objects"] if item.get("id")}
+
+    for object_id in criteria.get("required_object_ids", []):
+        item = objects_by_id.get(object_id)
+        if item is None:
+            errors.append({"criterion": "required_object_ids", "object_id": object_id,
+                           "error": "Object ID is missing or outside the reported scene snapshot"})
+
+    for object_id, expected_type in criteria.get("object_types_by_id", {}).items():
+        item = objects_by_id.get(object_id)
+        if item is None:
+            errors.append({"criterion": "object_types_by_id", "object_id": object_id,
+                           "error": "Object ID is missing or outside the reported scene snapshot"})
+        elif item["type"] != expected_type:
+            errors.append({"criterion": "object_types_by_id", "object_id": object_id,
+                           "expected": expected_type, "actual": item["type"]})
 
     for name in criteria.get("required_objects", []):
         if name not in objects:

@@ -36,7 +36,7 @@ A task contains:
 - `operations.operations` — ordered native Blender operation objects;
 - `acceptance` — measurable conditions checked after execution.
 
-Supported acceptance checks currently include required object names and types, minimum object/mesh counts, minimum face counts per object, forbidden scene diagnostic codes, and required active camera/light. The runner returns a structured `blender_ai_task_result` with preflight, execution, verification, and before/after scene summaries.
+Supported acceptance checks include required object names and persistent object IDs, object types by name or ID, minimum object/mesh/vertex/face counts, UV layers, material slots, maximum non-manifold edges, light counts, camera/light presence, render engine, and forbidden scene diagnostic codes. ID-based checks survive object renames. The runner returns a structured `blender_ai_task_result` with preflight, execution, verification, and before/after scene summaries.
 
 Run a task inside Blender:
 
@@ -99,7 +99,7 @@ from scene_introspection import build_scene_report
 snapshot = build_scene_report()
 ```
 
-The report is JSON-serializable and includes scene settings, persistent `_ai_object_id` UUIDs (when assigned), object transforms and bounds, collections, materials, modifiers, animation flags, mesh topology counts, UV layers, cameras, lights, and diagnostics. Newly created, duplicated, and imported objects created through `scene_api` receive IDs automatically. Legacy objects without IDs are reported as `MISSING_AI_OBJECT_ID`; the read-only inspector does not silently mutate them. To migrate an existing scene explicitly, run the `assign_ai_ids` operation once; it assigns UUIDs only where missing and preserves existing IDs. Agents should use IDs rather than names for long-lived references.
+The report is JSON-serializable and includes scene settings, persistent `_ai_object_id` UUIDs (when assigned), an `object_id_index` for cross-session lookup, object transforms and bounds, collections, materials, modifiers, animation flags, mesh topology counts, UV layers, cameras, lights, and diagnostics. Duplicate IDs are reported as errors; agents should not rely on an ID unless its index entry has `unique: true`. Newly created, duplicated, and imported objects created through `scene_api` receive IDs automatically. Legacy objects without IDs are reported as `MISSING_AI_OBJECT_ID`; the read-only inspector does not silently mutate them. To migrate an existing scene explicitly, run the `assign_ai_ids` operation once; it assigns UUIDs only where missing and preserves existing IDs. Agents should use IDs rather than names for long-lived references.
 
 ## Shared JSON bridge
 

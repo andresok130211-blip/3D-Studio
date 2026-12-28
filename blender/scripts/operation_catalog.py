@@ -50,8 +50,8 @@ def get_operation_catalog():
         "operations": deepcopy(OPERATIONS),
         "batch_contract": {
             "input": {"operations": [{"op": "operation_name", "...": "operation arguments"}]},
-            "execution": "Sequential; each operation runs against the live Blender scene.",
-            "failure": "Raises an exception at the first invalid or failed operation; earlier successful operations are not automatically rolled back.",
+            "execution": "Sequential; each operation runs against the live Blender scene. Task envelopes may opt into atomic checkpoint mode when the project is saved.",
+            "failure": "Raises at the first invalid or failed operation. In atomic mode, restores the saved .blend checkpoint after operation or acceptance failure; external side effects are not rolled back.",
             "preflight": "Agents should inspect the scene, validate required arguments, and request confirmation before destructive edits or external file imports.",
             "verification": "Call scene_introspection.build_scene_report after execution and compare the result with task acceptance criteria.",
         },

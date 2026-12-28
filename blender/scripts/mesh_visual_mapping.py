@@ -107,7 +107,7 @@ def raycast_screen_points(points, camera_reference=None, object_reference=None,
     }
 
 
-def project_mesh_face_centers(object_reference, camera_reference=None, max_faces=5000):
+def project_mesh_face_centers(object_reference, camera_reference=None, max_faces=5000, test_occlusion=True):
     """Project base-mesh face centers into normalized camera image coordinates."""
     obj = _resolve_object(object_reference)
     if obj.type != "MESH":
@@ -121,18 +121,37 @@ def project_mesh_face_centers(object_reference, camera_reference=None, max_faces
     from bpy_extras.object_utils import world_to_camera_view
     bpy.context.view_layer.update()
     scene = bpy.context.scene
+    depsgraph = bpy.context.evaluated_depsgraph_get()
     faces = []
     for polygon in list(obj.data.polygons)[:limit]:
         world_center = obj.matrix_world @ polygon.center
         co = world_to_camera_view(scene, camera, world_center)
-        faces.append({
+        record = {
             "face_index": int(polygon.index),
             "image_x": round(float(co.x), 6),
             "image_y": round(float(1.0 - co.y), 6),
             "depth": round(float(co.z), 6),
             "normal_world": [round(float(v), 6) for v in (obj.matrix_world.to_3x3() @ polygon.normal).normalized()],
             "in_frame": bool(0.0 <= co.x <= 1.0 and 0.0 <= co.y <= 1.0 and co.z > 0.0),
-        })
+        }
+        if test_occlusion and record["in_frame"]:
+            origin = camera.matrix_world.translation.copy()
+            direction = (world_center - origin).normalized()
+            distance = (world_center - origin).length
+            hit, hit_location, hit_normal, hit_index, hit_object, hit_matrix = scene.ray_cast(
+                depsgraph, origin, direction, distance=distance + 1e-4)
+            hit_original = getattr(hit_object, "original", hit_object) if hit_object else None
+            record["visible_from_camera"] = bool(
+                hit and hit_original == obj and int(hit_index) == int(polygon.index))
+            record["occlusion_hit"] = ({
+                "object": hit_object.name,
+                "face_index": int(hit_index),
+                "distance": round(float((hit_location - origin).length), 6),
+            } if hit else None)
+        else:
+            record["visible_from_camera"] = None
+            record["occlusion_hit"] = None
+        faces.append(record)
     return {
         "schema_version": "1.0",
         "kind": "blender_mesh_face_projection",
@@ -142,4 +161,6 @@ def project_mesh_face_centers(object_reference, camera_reference=None, max_faces
         "coordinate_convention": "normalized_image_top_left_origin",
         "faces": faces,
         "truncated": len(obj.data.polygons) > limit,
+        "occlusion_test": bool(test_occlusion),
+        "note": "Visibility is estimated by a camera-to-face-center ray cast; this center-sample test can miss partial occlusion across a face.",
     }

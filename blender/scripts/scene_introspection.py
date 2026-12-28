@@ -169,7 +169,11 @@ def build_scene_report(max_objects=MAX_REPORTED_OBJECTS):
         ],
         "objects": [_object_report(obj) for obj in reported],
         "object_id_index": {
-            object_id: {"names": sorted(names), "unique": len(names) == 1}
+            object_id: {
+                "names": sorted(names),
+                "types": sorted({obj.type for obj in objects if obj.name in names}),
+                "unique": len(names) == 1,
+            }
             for object_id, names in sorted(objects_by_id.items())
         },
         "diagnostics": diagnostics,

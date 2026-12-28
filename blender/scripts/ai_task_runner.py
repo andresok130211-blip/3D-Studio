@@ -23,22 +23,22 @@ def _verify(report, criteria):
     errors = []
     scene = report["scene"]
     objects = {item["name"]: item for item in report["objects"]}
-    objects_by_id = {item["id"]: item for item in report["objects"] if item.get("id")}
+    id_index = report.get("object_id_index", {})
 
     for object_id in criteria.get("required_object_ids", []):
-        item = objects_by_id.get(object_id)
-        if item is None:
+        entry = id_index.get(object_id)
+        if entry is None or not entry.get("unique", False):
             errors.append({"criterion": "required_object_ids", "object_id": object_id,
-                           "error": "Object ID is missing or outside the reported scene snapshot"})
+                           "error": "Object ID is missing or ambiguous"})
 
     for object_id, expected_type in criteria.get("object_types_by_id", {}).items():
-        item = objects_by_id.get(object_id)
-        if item is None:
+        entry = id_index.get(object_id)
+        if entry is None or not entry.get("unique", False):
             errors.append({"criterion": "object_types_by_id", "object_id": object_id,
-                           "error": "Object ID is missing or outside the reported scene snapshot"})
-        elif item["type"] != expected_type:
+                           "error": "Object ID is missing or ambiguous"})
+        elif entry.get("types") != [expected_type]:
             errors.append({"criterion": "object_types_by_id", "object_id": object_id,
-                           "expected": expected_type, "actual": item["type"]})
+                           "expected": expected_type, "actual": entry.get("types")})
 
     for name in criteria.get("required_objects", []):
         if name not in objects:

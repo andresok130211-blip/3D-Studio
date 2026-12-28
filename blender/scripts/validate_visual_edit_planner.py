@@ -7,6 +7,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from visual_edit_planner import build_visual_edit_plan
 from scene_api import apply_operations
 from mesh_geometry_inspection import mesh_data_fingerprint
+from mesh_segmentation_mapping import map_segmentation_polygon
+from ai_task_runner import run_ai_task
 
 
 def _reject(call):
@@ -100,6 +102,29 @@ def main():
     else:
         raise AssertionError("Stale face-material assignment was accepted")
     assert cube.data.materials.get("Must Not Be Created") is None
+
+    # End-to-end: camera mask -> mapped base faces -> planned task -> verified Blender edit.
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.mesh.primitive_cube_add()
+    target = bpy.context.object
+    bpy.ops.object.camera_add(location=(4, -6, 4))
+    camera = bpy.context.object
+    camera.rotation_euler = (1.1, 0.0, 0.55)
+    bpy.context.scene.camera = camera
+    bpy.context.view_layer.update()
+    mapping_report = map_segmentation_polygon(
+        target.name, [[0, 0], [1, 0], [1, 1], [0, 1]],
+        camera_reference=camera.name, min_overlap=0.01, sample_grid=8)
+    assert mapping_report["matched_face_count"] > 0, mapping_report
+    generated = build_visual_edit_plan(
+        mapping_report,
+        {"op": "assign_material_faces", "name": "Mapped AI Surface",
+         "color": [0.15, 0.35, 0.65, 1.0]},
+        min_coverage=0.01)
+    execution_result = run_ai_task(generated["task"])
+    assert execution_result["status"] == "verified", execution_result
+    assert target.data.materials.get("Mapped AI Surface") is not None
+    assert execution_result["handoff_packet"]["next_role"] == "builder"
 
     print("AI VISUAL EDIT PLANNER VALIDATION PASSED")
 

@@ -117,9 +117,27 @@ blender --background --quiet project.blend --python blender/scripts/ai_bridge.py
 blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- run --task-file ai_task.json
 blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- memory --limit 20
 blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- context --limit 12
+blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- version-create --label "Before geometry changes"
+blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- version-list
+blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- version-diff --from-version v000001 --to-version v000002
+blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- version-restore --version-id v000001 --confirm-restore
 ```
 
 Use Blender’s `--quiet` flag to reduce startup output when consuming stdout as JSON. For robust integrations, prefer `--output-file response.json` and parse that file rather than relying on process stdout. The `inspect` command returns one JSON envelope containing the scene snapshot, node graph inventory, and operation catalog. The `catalog` command returns the discoverable command contract. The `run` command executes a task file and returns a structured success or error response. An optional `--output-file` writes the same response to disk. The bridge deliberately does not open a network port; a future hosted agent gateway can call this adapter inside the persistent Blender worker.
+
+## Native project versions, diffs, and restore
+
+The version manager stores full native `.blend` checkpoints next to the source project in a sibling `<project>.cloud3d_versions/` directory. Each checkpoint has a compact scene report and SHA-256 checksum. The source project's active filepath is not changed when a checkpoint is created. Keep the version directory together with the `.blend` file when moving or archiving a project.
+
+Commands:
+- `version-create --label "Before geometry changes"` — save a full checkpoint of the current in-memory scene. The source project must already be saved.
+- `version-list` — list checkpoints newest first.
+- `version-diff --from-version v000001 --to-version v000002` — compare object additions/removals and changed transforms, dimensions, visibility, materials, modifiers, mesh statistics, and scene settings using saved reports.
+- `version-restore --version-id v000001 --confirm-restore` — restore a checkpoint into the current project's original file path.
+
+Restoration overwrites the on-disk project only after the explicit `--confirm-restore` flag. Before overwriting, the manager creates a full recovery `.blend` from the current in-memory state under the version directory's `recovery/` folder. If restoring or reopening the selected checkpoint fails, it attempts to put the recovery copy back. Preserve the entire version directory: it contains the manifest, checkpoint files, reports, checksums, and recovery copies.
+
+A version is a complete Blender project checkpoint; a diff is a structured scene-level comparison, not a pixel-perfect render comparison. Large external assets referenced by a project are not automatically copied into the version directory. Use a self-contained project or pack required resources when portability is important.
 
 ## Embedded project memory and history
 

@@ -28,8 +28,26 @@ def main():
     result = run_ai_task(task)
     assert result["status"] == "verified", result
     assert result["verification"]["passed"]
-    assert bpy.context.scene.objects.get("AI Contract Cube") is not None
+    assert bpy.context.scene.objects.get("Renamed Contract Cube") is not None
     assert bpy.context.scene.get("ai_task_result_json")
+
+    # Durable identity criteria must continue to resolve after an object rename.
+    from scene_introspection import build_scene_report
+    cube = bpy.context.scene.objects.get("AI Contract Cube")
+    cube_id = cube.get("_ai_object_id")
+    assert isinstance(cube_id, str) and cube_id
+    cube.name = "Renamed Contract Cube"
+    identity_result = run_ai_task({
+        "task_id": "ci-identity-criteria",
+        "operations": {"operations": []},
+        "acceptance": {
+            "required_object_ids": [cube_id],
+            "object_types_by_id": {cube_id: "MESH"},
+        },
+    })
+    assert identity_result["status"] == "verified", identity_result
+    identity_report = build_scene_report()
+    assert identity_report["object_id_index"][cube_id]["unique"] is True
 
     before_count = len(bpy.context.scene.objects)
     try:
@@ -48,7 +66,7 @@ def main():
     try:
         run_ai_task({
             "task_id": "ci-unapproved-delete",
-            "operations": {"operations": [{"op": "delete", "object": "AI Contract Cube"}]},
+            "operations": {"operations": [{"op": "delete", "object": "Renamed Contract Cube"}]},
         })
     except ValueError as exc:
         assert "Explicit approval required" in str(exc), str(exc)
@@ -62,7 +80,7 @@ def main():
         "operations": {"operations": [{"op": "delete", "object": "AI Contract Cube"}]},
     })
     assert approved["preflight"]["approval"]["passed"]
-    assert bpy.context.scene.objects.get("AI Contract Cube") is None
+    assert bpy.context.scene.objects.get("Renamed Contract Cube") is None
 
     # Nested node deletion must be discovered by task preflight and receive
     # the same task-level approval as scene object deletion.

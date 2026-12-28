@@ -115,9 +115,23 @@ Any AI agent with access to a Blender process can use `blender/scripts/ai_bridge
 blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- inspect
 blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- catalog
 blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- run --task-file ai_task.json
+blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- memory --limit 20
+blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- context --limit 12
 ```
 
 Use Blender’s `--quiet` flag to reduce startup output when consuming stdout as JSON. For robust integrations, prefer `--output-file response.json` and parse that file rather than relying on process stdout. The `inspect` command returns one JSON envelope containing the scene snapshot, node graph inventory, and operation catalog. The `catalog` command returns the discoverable command contract. The `run` command executes a task file and returns a structured success or error response. An optional `--output-file` writes the same response to disk. The bridge deliberately does not open a network port; a future hosted agent gateway can call this adapter inside the persistent Blender worker.
+
+## Embedded project memory and history
+
+Each Blender project receives a stable `project_id` and a compact manifest stored in the active scene's custom properties. After a task passes its acceptance checks, the runner appends a verified event to a bounded history (newest 100 events). Events include task/parent IDs, agent role, operation names, object-count changes, verification state, handoff status, unresolved issues, artifact references, and a scene fingerprint. Failed preflight or failed verification does not create a successful history event.
+
+The memory is part of the native `.blend` file, not a remote database or a sidecar file. It travels with the project when the file is saved and reopened. Changes made after the last save remain only in the current Blender session until the user or workflow saves the project. The history is intentionally compact; it stores references to large previews and artifacts rather than embedding those files.
+
+Use the bridge commands:
+- `memory --limit 20` — project manifest and newest history entries;
+- `context --limit 12` — a compact context packet for a newly started agent.
+
+The `inspect` response also includes project memory. A receiving agent must still inspect the live scene before editing: history is provenance and continuity, not a substitute for current Blender state. The first memory read initializes a project ID if the file does not yet have one.
 
 ## Multi-agent handoff contract
 

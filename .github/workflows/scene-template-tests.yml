@@ -34,7 +34,7 @@ jobs:
 
       - name: Compile Python scripts
         run: |
-          python3 -m py_compile blender/scripts/model_factory.py blender/scripts/scene_api.py blender/scripts/build_scene.py blender/scripts/ai_task_runner.py blender/scripts/project_memory.py blender/scripts/project_versions.py blender/scripts/validate_project_versions.py blender/scripts/validate_ai_task_runner.py blender/scripts/ai_bridge.py blender/scripts/validate_ai_bridge.py blender/scripts/validate_templates.py blender/scripts/validate_native_api.py blender/scripts/scene_introspection.py blender/scripts/validate_scene_introspection.py blender/scripts/operation_catalog.py blender/scripts/validate_operation_catalog.py blender/scripts/ai_task_runner.py blender/scripts/validate_ai_task_runner.py blender/scripts/node_graph_introspection.py blender/scripts/mesh_geometry_inspection.py blender/scripts/mesh_semantic_analysis.py blender/scripts/validate_mesh_semantic_analysis.py blender/scripts/mesh_semantic_selection.py blender/scripts/validate_mesh_semantic_selection.py blender/scripts/mesh_semantic_labels.py blender/scripts/validate_mesh_semantic_labels.py blender/scripts/visual_mesh_projection.py blender/scripts/validate_visual_mesh_projection.py blender/scripts/mesh_visual_mapping.py blender/scripts/validate_mesh_visual_mapping.py blender/scripts/mesh_segmentation_mapping.py blender/scripts/validate_mesh_segmentation_mapping.py blender/scripts/node_graph_api.py blender/scripts/validate_node_graph_api.py blender/scripts/validate_node_graph_introspection.py blender/scripts/validate_mesh_topology_api.py
+          python3 -m py_compile blender/scripts/model_factory.py blender/scripts/scene_api.py blender/scripts/build_scene.py blender/scripts/ai_task_runner.py blender/scripts/project_memory.py blender/scripts/project_versions.py blender/scripts/validate_project_versions.py blender/scripts/validate_ai_task_runner.py blender/scripts/ai_bridge.py blender/scripts/validate_ai_bridge.py blender/scripts/validate_templates.py blender/scripts/validate_native_api.py blender/scripts/scene_introspection.py blender/scripts/validate_scene_introspection.py blender/scripts/operation_catalog.py blender/scripts/validate_operation_catalog.py blender/scripts/ai_task_runner.py blender/scripts/validate_ai_task_runner.py blender/scripts/node_graph_introspection.py blender/scripts/mesh_geometry_inspection.py blender/scripts/mesh_semantic_analysis.py blender/scripts/validate_mesh_semantic_analysis.py blender/scripts/mesh_semantic_selection.py blender/scripts/validate_mesh_semantic_selection.py blender/scripts/mesh_semantic_labels.py blender/scripts/validate_mesh_semantic_labels.py blender/scripts/visual_mesh_projection.py blender/scripts/validate_visual_mesh_projection.py blender/scripts/mesh_visual_mapping.py blender/scripts/validate_mesh_visual_mapping.py blender/scripts/mesh_segmentation_mapping.py blender/scripts/validate_mesh_segmentation_mapping.py blender/scripts/visual_edit_planner.py blender/scripts/validate_visual_edit_planner.py blender/scripts/node_graph_api.py blender/scripts/validate_node_graph_api.py blender/scripts/validate_node_graph_introspection.py blender/scripts/validate_mesh_topology_api.py
 
       - name: Validate native Blender editing operations
         run: |
@@ -107,6 +107,10 @@ jobs:
       - name: Validate AI segmentation-to-mesh mapping
         run: |
           blender --background --factory-startup --python-exit-code 1 --python blender/scripts/validate_mesh_segmentation_mapping.py
+
+      - name: Validate segmentation-grounded visual edit planning
+        run: |
+          blender --background --factory-startup --python-exit-code 1 --python blender/scripts/validate_visual_edit_planner.py
 
       - name: Validate AI-readable Blender scene inspection
         run: |

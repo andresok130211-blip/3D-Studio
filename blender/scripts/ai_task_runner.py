@@ -110,12 +110,19 @@ def _verify(report, criteria):
 def _approval_preflight(operations, approved_effects):
     if not isinstance(approved_effects, list) or any(not isinstance(item, str) for item in approved_effects):
         raise ValueError("approved_effects must be an array of effect names")
-    required = sorted({
+    required_effects = {
         OPERATIONS[item.get("op")]["effect"]
         for item in operations.get("operations", [])
         if isinstance(item, dict) and item.get("op") in OPERATIONS
         and OPERATIONS[item.get("op")]["effect"] in {"destructive", "external_io"}
-    })
+    }
+    for item in operations.get("operations", []):
+        if isinstance(item, dict) and item.get("op") == "node_graph_edit":
+            nested = item.get("operations", [])
+            if any(isinstance(action, dict) and action.get("action") == "remove_node"
+                   for action in nested):
+                required_effects.add("destructive")
+    required = sorted(required_effects)
     missing = [effect for effect in required if effect not in approved_effects]
     if missing:
         raise ValueError("Explicit approval required for effects: " + ", ".join(missing))
@@ -140,6 +147,10 @@ def run_ai_task(task):
     if not isinstance(acceptance, dict):
         raise ValueError("acceptance must be an object")
 
+    # Forward task-level approval to nested node-graph actions.
+    for operation in operations.get("operations", []):
+        if isinstance(operation, dict) and operation.get("op") == "node_graph_edit":
+            operation["approved_effects"] = list(task.get("approved_effects", []))
     before = build_scene_report()
     execution = apply_operations(operations)
     after = build_scene_report()

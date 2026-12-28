@@ -278,3 +278,16 @@ blender --background project.blend --python blender/scripts/ai_bridge.py -- mesh
 Supported criteria include connected `component_id`, face `material_index`, face normal axis/sign/alignment, face `area_range`, edge `length_range`, edge `boundary_only`/`manifold_only`, and local-space `bounds_min`/`bounds_max`. Criteria are type-checked; unsupported combinations are rejected. The result includes a mesh fingerprint. An agent should pass that fingerprint as `expected_mesh_fingerprint` in the subsequent `mesh_edit` operation, and must re-inspect if the fingerprint check fails.
 
 Selectors are geometric, not semantic vision: they can isolate a connected wing-like component or upward-facing surfaces when topology and coordinates support that inference, but cannot infer that an arbitrary region is a "wing" or "door" without additional scene labels, material conventions, or visual reasoning by the calling AI. Selection results are capped to avoid unbounded JSON payloads.
+
+## Persistent semantic mesh part labels
+
+Geometry-based selectors can now be combined with persistent semantic annotations. After the calling AI has identified a region using visual reasoning and/or mesh analysis, it can label the selected base-mesh faces:
+
+```bash
+blender --background project.blend --python blender/scripts/ai_bridge.py -- semantic-label --object "Aircraft Fuselage" --label "left_wing" --category "aircraft_part" --confidence 0.96 --source "ai_visual_review" --face-indices-json '[12,13,14]' --expected-mesh-fingerprint "FRESH_FINGERPRINT"
+blender --background project.blend --python blender/scripts/ai_bridge.py -- semantic-parts --object "Aircraft Fuselage"
+```
+
+Labels are stored in a FACE-domain integer mesh attribute (`ai_semantic_part_index`) and an object custom-property registry (`ai_semantic_parts_json`). The registry assigns each part a persistent UUID, label, category, confidence, and provenance. Object renames do not break the annotation. The `.blend` file must be saved to persist changes to disk.
+
+Annotations require explicit face indices from a fresh mesh snapshot; an optional `--expected-mesh-fingerprint` rejects stale selections. Labels do not magically identify geometry: the AI caller remains responsible for correctly identifying the region before annotation. The current API annotates faces on the base mesh and does not automatically propagate labels through topology-changing edits or modifier evaluation. After topology edits, inspect and re-annotate as needed. This is semantic metadata, not a trained vision model.

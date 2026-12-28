@@ -30,6 +30,11 @@ The runtime is deterministic execution and verification infrastructure; it does 
 The canonical JSON contract is `blender/schemas/ai_task.schema.json`; a working example is `examples/ai_task.example.json`.
 
 A task contains:
+- `agent_id` and `role` — optional producer identity and protocol role (`inspector`, `planner`, `builder`, or `reviewer`);
+- `parent_task_id` — optional upstream task identifier for traceable task chains;
+- `context_refs` — optional references to scene snapshots, prior tasks, or external context artifacts; references are descriptive pointers, not automatically fetched by Blender;
+- `artifacts` — optional typed artifact references with a kind, ref, and description;
+- `handoff` — optional handoff status, summary, findings, unresolved issues, recommended next role, and recommended actions;
 - `schema_version` — currently `1.0`;
 - `task_id` — stable identifier for logs and multi-agent handoff;
 - `task` — concise natural-language goal;
@@ -37,7 +42,7 @@ A task contains:
 - `operations.operations` — ordered native Blender operation objects;
 - `acceptance` — measurable conditions checked after execution.
 
-Supported acceptance checks include required object names and persistent object IDs, object types by name or ID, minimum object/mesh/vertex/face counts, UV layers, material slots, maximum non-manifold edges, light counts, camera/light presence, render engine, and forbidden scene diagnostic codes. ID-based checks survive object renames. The runner returns a structured `blender_ai_task_result` with preflight, execution, verification, and before/after scene summaries.
+Supported acceptance checks include required object names and persistent object IDs, object types by name or ID, minimum object/mesh/vertex/face counts, UV layers, material slots, maximum non-manifold edges, light counts, camera/light presence, render engine, and forbidden scene diagnostic codes. ID-based checks survive object renames. The runner returns a structured `blender_ai_task_result` with preflight, execution, verification, before/after scene summaries, agent metadata, and a `handoff_packet`. The packet includes context/artifact references and a compact changeset (operation names/count and scene object/camera deltas). It is also stored in the Blender scene custom property `ai_agent_handoff_json` for downstream tools.
 
 Run a task inside Blender:
 
@@ -113,6 +118,19 @@ blender --background --quiet project.blend --python blender/scripts/ai_bridge.py
 ```
 
 Use Blender’s `--quiet` flag to reduce startup output when consuming stdout as JSON. For robust integrations, prefer `--output-file response.json` and parse that file rather than relying on process stdout. The `inspect` command returns one JSON envelope containing the scene snapshot, node graph inventory, and operation catalog. The `catalog` command returns the discoverable command contract. The `run` command executes a task file and returns a structured success or error response. An optional `--output-file` writes the same response to disk. The bridge deliberately does not open a network port; a future hosted agent gateway can call this adapter inside the persistent Blender worker.
+
+## Multi-agent handoff contract
+
+Use the optional task fields to pass work between role-specialized agents without assuming shared hidden memory:
+
+1. **inspector** — captures the current scene snapshot, node graph inventory, diagnostics, and preview references; does not mutate the scene.
+2. **planner** — converts the request and inspection into acceptance criteria and a validated operation plan; flags approvals and risks.
+3. **builder** — executes the approved native Blender operation batch, preferably with `atomic: true` for saved projects.
+4. **reviewer** — inspects the resulting scene and preview, checks acceptance criteria, and returns unresolved issues or a completion handoff.
+
+A handoff should set `status`, `summary`, and `next_role`; add concise `findings`, `unresolved_issues`, and `recommended_actions` where useful. Attach durable context through `context_refs` and `artifacts`, not by relying on a prior agent's private conversation. The runner records this packet as `handoff_packet` in its result and in the scene custom property `ai_agent_handoff_json`.
+
+These role names are protocol conventions, not proof that separate agents were launched. The current repository does not schedule LLM agents or provide shared hosted memory; an orchestrator must retrieve referenced artifacts, invoke each agent, and pass the resulting JSON task to Blender.
 
 ## Multi-agent interoperability
 

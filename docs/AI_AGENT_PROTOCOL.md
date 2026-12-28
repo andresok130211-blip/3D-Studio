@@ -252,3 +252,16 @@ Geometry Nodes inspection now includes the group interface, not just the interna
 
 
 Geometry Nodes interface sockets can be addressed by their stable Blender identifier (preferred) or by a unique name plus direction. Agents can set defaults and rename sockets without depending on display names. Removing an interface socket is destructive and requires task-level approval, just like removing a node.
+
+
+## Semantic mesh analysis
+
+Use the read-only semantic analyzer when an agent needs to understand mesh structure before choosing topology indices:
+
+```bash
+blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- mesh-analysis --object "Object Name"
+```
+
+The JSON report includes connected vertex components (with bounded local-space bounds and vertex indices), boundary/wire/non-manifold edge counts, loose vertices, edge-length and face-area summaries, material-region face counts, and topology diagnostics. The report includes the same SHA-256 `mesh_fingerprint` used by topology-edit stale-snapshot protection.
+
+This analysis reads the base mesh only: it does not apply modifiers, change object selection, or mutate the scene. Measurements are in object-local coordinates. Component details are capped (default 200; maximum 1000) to keep responses bounded. For exact vertex/edge/face indices, use the existing paged `geometry` command after analysis. Re-run both analysis and geometry inspection after topology edits.

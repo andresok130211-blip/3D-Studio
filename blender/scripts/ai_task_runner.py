@@ -7,6 +7,7 @@ machine-readable before/after report. It does not pretend to be the LLM.
 import json
 import os
 import sys
+import tempfile
 from datetime import datetime, timezone
 
 import bpy
@@ -168,9 +169,54 @@ def run_ai_task(task):
         if isinstance(operation, dict) and operation.get("op") == "node_graph_edit":
             operation["approved_effects"] = list(task.get("approved_effects", []))
     before = build_scene_report()
-    execution = apply_operations(operations)
-    after = build_scene_report()
-    verification = _verify(after, acceptance)
+    atomic = task.get("atomic", False)
+    if not isinstance(atomic, bool):
+        raise ValueError("atomic must be a boolean")
+    checkpoint_path = None
+    original_path = bpy.data.filepath
+    if atomic:
+        if not original_path or not os.path.isfile(original_path):
+            raise ValueError("Atomic tasks require a saved .blend project; save the project before execution")
+        handle = tempfile.NamedTemporaryFile(prefix="cloud3d-checkpoint-", suffix=".blend", delete=False)
+        checkpoint_path = handle.name
+        handle.close()
+        try:
+            bpy.ops.wm.save_as_mainfile(filepath=checkpoint_path, copy=True, compress=False)
+        except Exception:
+            if os.path.exists(checkpoint_path):
+                os.remove(checkpoint_path)
+            raise
+
+    try:
+        execution = apply_operations(operations)
+        after = build_scene_report()
+        verification = _verify(after, acceptance)
+        if not verification["passed"]:
+            raise RuntimeError("AI task did not meet acceptance criteria: " + json.dumps(verification["errors"]))
+    except Exception as execution_error:
+        rollback = {"attempted": bool(atomic), "restored": False}
+        if checkpoint_path:
+            try:
+                bpy.ops.wm.open_mainfile(filepath=checkpoint_path)
+                # Re-establish the original project path without changing the
+                # in-memory checkpoint that was just restored.
+                bpy.ops.wm.save_as_mainfile(filepath=original_path, copy=True, compress=False)
+                bpy.ops.wm.open_mainfile(filepath=original_path)
+                rollback["restored"] = True
+            except Exception as rollback_error:
+                rollback["error"] = str(rollback_error)
+                rollback["recovery_file"] = checkpoint_path
+            if rollback["restored"] and os.path.exists(checkpoint_path):
+                os.remove(checkpoint_path)
+        if atomic and not rollback["restored"]:
+            raise RuntimeError("Task failed and rollback could not be confirmed; recovery file: "
+                               + str(rollback.get("recovery_file", checkpoint_path))
+                               + "; execution error: " + str(execution_error)
+                               + "; rollback error: " + str(rollback.get("error")))
+        raise
+    else:
+        if checkpoint_path and os.path.exists(checkpoint_path):
+            os.remove(checkpoint_path)
 
     result = {
         "schema_version": TASK_SCHEMA_VERSION,
@@ -181,6 +227,7 @@ def run_ai_task(task):
         "created_at": datetime.now(timezone.utc).isoformat(),
         "blender_version": bpy.app.version_string,
         "preflight": {**preflight, "approval": approval},
+        "transaction": {"atomic": atomic, "status": "committed" if atomic else "non_atomic"},
         "execution": {"status": "completed", "operation_count": len(execution), "results": execution},
         "verification": verification,
         "scene_before": {
@@ -195,8 +242,6 @@ def run_ai_task(task):
     }
     json.dumps(result, allow_nan=False)
     bpy.context.scene["ai_task_result_json"] = json.dumps(result, ensure_ascii=False, allow_nan=False)
-    if not verification["passed"]:
-        raise RuntimeError("AI task did not meet acceptance criteria: " + json.dumps(verification["errors"]))
     return result
 
 

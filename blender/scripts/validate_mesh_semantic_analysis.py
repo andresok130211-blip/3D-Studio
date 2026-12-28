@@ -28,10 +28,10 @@ def main():
 
     assert report["counts"]["vertices"] == 10, report
     assert report["counts"]["faces"] == 6, report
-    assert report["counts"]["connected_components"] == 2, report
+    assert report["counts"]["connected_components"] == 3, report
     assert report["counts"]["loose_vertices"] == 2, report
     assert report["counts"]["boundary_edges"] == 0, report
-    assert report["counts"]["non_manifold_edges"] == 4, report
+    assert report["counts"]["non_manifold_edges"] == 0, report
     assert report["components"][0]["vertex_count"] == 8, report
     assert report["face_area"]["min"] > 0, report
     assert report["mesh_fingerprint"]

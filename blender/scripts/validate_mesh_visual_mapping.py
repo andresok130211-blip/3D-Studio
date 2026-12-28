@@ -22,6 +22,8 @@ def main():
     projected = project_mesh_face_centers(obj.name, camera.name)
     visible = [face for face in projected["faces"] if face["in_frame"]]
     assert visible, projected
+    assert projected["occlusion_test"], projected
+    assert any(face["visible_from_camera"] for face in visible), projected
     center = raycast_screen_points([{"x": 0.5, "y": 0.5, "id": "center"}], camera.name)
     assert center["results"][0]["hit"], center
     assert center["results"][0]["object"] == obj.name, center

@@ -21,6 +21,7 @@ from scene_introspection import build_scene_report
 from node_graph_introspection import build_node_graph_report
 from mesh_geometry_inspection import build_mesh_geometry_report
 from mesh_semantic_analysis import build_mesh_analysis_report
+from mesh_semantic_selection import select_mesh_elements
 from ai_task_runner import run_ai_task
 from project_memory import build_project_memory_report, build_agent_context
 from project_versions import create_version, list_versions, compare_versions, restore_version
@@ -47,11 +48,14 @@ def execute_task_file(task_file):
 def _arguments():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(description="JSON bridge for AI agents operating Blender")
-    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "mesh-analysis", "memory", "context", "version-create", "version-list", "version-diff", "version-restore"))
+    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "mesh-analysis", "mesh-select", "memory", "context", "version-create", "version-list", "version-diff", "version-restore"))
     parser.add_argument("--task-file", default="ai_task.json")
     parser.add_argument("--object", default="", help="Object name or _ai_object_id for geometry inspection")
     parser.add_argument("--max-elements", type=int, default=2000)
     parser.add_argument("--max-component-details", type=int, default=200, help="Maximum connected-component summaries in mesh analysis")
+    parser.add_argument("--element-type", choices=("vertices", "edges", "faces"), default="faces")
+    parser.add_argument("--criteria-json", default="{}", help="JSON semantic selector criteria")
+    parser.add_argument("--max-results", type=int, default=2000)
     parser.add_argument("--vertex-start", type=int, default=0)
     parser.add_argument("--edge-start", type=int, default=0)
     parser.add_argument("--face-start", type=int, default=0)
@@ -105,6 +109,16 @@ def main():
                 raise ValueError("mesh-analysis command requires --object")
             response = build_mesh_analysis_report(
                 args.object, max_component_details=args.max_component_details,
+            )
+        elif args.command == "mesh-select":
+            if not args.object:
+                raise ValueError("mesh-select command requires --object")
+            criteria = json.loads(args.criteria_json)
+            if not isinstance(criteria, dict):
+                raise ValueError("--criteria-json must decode to a JSON object")
+            response = select_mesh_elements(
+                args.object, args.element_type, criteria=criteria,
+                max_results=args.max_results,
             )
         else:
             response = execute_task_file(args.task_file)

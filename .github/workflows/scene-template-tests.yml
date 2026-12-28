@@ -104,6 +104,10 @@ jobs:
         run: |
           blender --background --factory-startup --python-exit-code 1 --python blender/scripts/validate_mesh_visual_mapping.py
 
+      - name: Validate AI segmentation-to-mesh mapping
+        run: |
+          blender --background --factory-startup --python-exit-code 1 --python blender/scripts/validate_mesh_segmentation_mapping.py
+
       - name: Validate AI-readable Blender scene inspection
         run: |
           export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"

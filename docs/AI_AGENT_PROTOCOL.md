@@ -360,3 +360,17 @@ The output is a task envelope with `role: "planner"` and a handoff to `builder`.
 Face material assignment now accepts `expected_mesh_fingerprint` and checks it before creating a material or changing face slots. This gives both material edits and BMesh topology edits a stale-snapshot guard. If the mesh changed after segmentation, execution is rejected and the agent must inspect and map again.
 
 This is a deterministic adapter, not an image segmentation model or an autonomous agent. A vision-capable caller still supplies the contour and chooses the intended operation and parameters. The generated task is not executed automatically; the builder must review it. Atomic execution is optional and requires an already-saved `.blend` project.
+## Semantic part graph
+
+`mesh_semantic_graph.build_scene_semantic_graph()` creates a read-only graph from persistent semantic face labels and Blender object hierarchy. Nodes represent mesh objects and labeled parts; `contains` edges connect objects to their parts, `touches` edges connect labeled parts that share base-mesh edges, and `parent_of` edges preserve Blender parenting relationships.
+
+Run through the shared bridge:
+
+```bash
+blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- semantic-graph --include-unlabeled --output-file semantic-graph.json
+blender --background --quiet project.blend --python blender/scripts/ai_bridge.py -- semantic-graph --object "Aircraft Fuselage"
+```
+
+Each part node includes its persistent `part_id`, label/category, confidence/provenance, face indices, local bounds and owning object identity. The report also includes mesh fingerprints and diagnostics for invalid registries, missing attributes, orphaned labels, empty parts and duplicate object IDs. Use the fingerprints to invalidate cached graph data after geometry changes.
+
+Adjacency is computed from shared edges in the base mesh, not from evaluated modifiers or visual occlusion. It is a topological contact relation, not a claim that two parts are mechanically connected or have a particular functional meaning. The graph does not infer part labels; a vision-capable or otherwise capable agent must annotate regions first. The report is read-only and can be consumed by inspector, planner and reviewer roles.

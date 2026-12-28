@@ -142,7 +142,7 @@ The repository currently provides a native Blender operation API, scene and node
 
 ## Node graph editing contract
 
-AI agents can edit real Blender node trees through the `node_graph_edit` scene operation. The owner is explicit: `MATERIAL`, `WORLD`, `COMPOSITOR`, or `GEOMETRY_NODES`. Geometry Nodes targets use `Object/Modifier` and must refer to an existing Geometry Nodes modifier. Supported actions are `add_node`, `set_input`, `link`, and `remove_node`. Socket names or identifiers are resolved against the live tree, and incompatible socket types are rejected. Removing a node is destructive and requires the task envelope's `approved_effects: ["destructive"]`.
+AI agents can edit real Blender node trees through the `node_graph_edit` scene operation. The owner is explicit: `MATERIAL`, `WORLD`, `COMPOSITOR`, or `GEOMETRY_NODES`. Geometry Nodes targets use `Object/Modifier` and must refer to an existing Geometry Nodes modifier. Supported actions are `add_node`, `set_input`, `link`, `remove_link`, `set_node_property`, `add_interface_socket`, and `remove_node`. Socket names or identifiers are resolved against the live tree, and incompatible socket types are rejected. Removing a node is destructive and requires the task envelope's `approved_effects: ["destructive"]`.
 
 Example material graph edit:
 
@@ -160,7 +160,7 @@ Example material graph edit:
 }
 ```
 
-Node creation and linking use Blender's native node API. The operation validates node namespaces, socket existence, numeric finiteness, and socket compatibility. Agents should inspect the graph again after editing and render a preview to validate visual behavior.
+Node creation, linking, socket defaults, interface sockets, and node properties use Blender's native node API. The operation validates node namespaces, socket existence, numeric finiteness, property allowlists, and socket compatibility. Geometry Nodes interface sockets support common geometry, numeric, vector, color, text, and datablock socket types. Node deletion requires task-level destructive approval. Agents should inspect the graph again after editing and render a preview to validate visual behavior.
 
 ## Advanced mesh topology operations
 
@@ -189,3 +189,12 @@ The geometry command reads the base mesh datablock and does not apply modifiers 
 ## Stale mesh snapshot protection
 
 The geometry inspection response includes a SHA-256 mesh_fingerprint calculated from base-mesh vertex coordinates and connectivity. Include that value as expected_mesh_fingerprint in mesh_edit operations. If the mesh has changed since inspection, the executor rejects the edit before applying it. Each successful topology edit returns a new mesh_fingerprint; edge, vertex, and face indices must still be re-read because their numbering may change. The fingerprint is an edit-staleness guard, not a digital signature or security boundary.
+
+## Extended node graph editing
+
+- remove_link: remove one exact link by source/target node and socket.
+- set_node_property: change the allowlisted label, mute, hide, width, or location properties.
+- add_interface_socket: add typed Geometry Nodes group inputs or outputs; optional defaults are checked against Blender's socket type.
+- remove_node: delete a node and its attached links. This requires task-level approved_effects: ["destructive"] approval.
+
+Geometry Nodes inspection now includes the group interface, not just the internal node and link inventory. Use the fresh report after adding interface sockets because Blender may update socket identifiers.

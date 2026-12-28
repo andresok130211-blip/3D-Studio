@@ -1,6 +1,7 @@
 """End-to-end smoke test for AI task execution and acceptance verification."""
 import os
 import sys
+import tempfile
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -109,7 +110,33 @@ def main():
     node_result = run_ai_task(node_task)
     assert node_result["preflight"]["approval"]["required_effects"] == ["destructive"]
     assert material.node_tree.nodes.get("Approval Test Node") is None
-    print("AI TASK RUNNER VALIDATION PASSED:", result["task_id"], node_result["task_id"])
+
+    # Atomic mode must restore the complete saved project after a late failure.
+    handle = tempfile.NamedTemporaryFile(prefix="cloud3d-atomic-test-", suffix=".blend", delete=False)
+    saved_project = handle.name
+    handle.close()
+    bpy.ops.wm.save_as_mainfile(filepath=saved_project, check_existing=False, compress=False)
+    original_count = len(bpy.context.scene.objects)
+    try:
+        run_ai_task({
+            "task_id": "ci-atomic-rollback",
+            "atomic": True,
+            "approved_effects": ["destructive"],
+            "operations": {"operations": [
+                {"op": "add_primitive", "primitive": "CUBE", "name": "Atomic Partial Cube"},
+                {"op": "delete", "object": "Object That Does Not Exist"},
+            ]},
+        })
+    except Exception:
+        pass
+    else:
+        raise AssertionError("Atomic task with a late execution failure should fail")
+    assert len(bpy.context.scene.objects) == original_count, "Atomic rollback did not restore object count"
+    assert bpy.context.scene.objects.get("Atomic Partial Cube") is None, "Partial mutation survived rollback"
+    assert os.path.abspath(bpy.data.filepath) == os.path.abspath(saved_project), bpy.data.filepath
+    if os.path.exists(saved_project):
+        os.remove(saved_project)
+    print("AI TASK RUNNER VALIDATION PASSED:", result["task_id"], node_result["task_id"], "atomic rollback")
 
 
 if __name__ == "__main__":

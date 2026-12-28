@@ -166,6 +166,58 @@ def _add_interface_socket(tree, item):
             "in_out": direction, "socket_type": socket_type}
 
 
+def _interface_socket(tree, item):
+    if getattr(tree, "bl_idname", "") != "GeometryNodeTree" or not hasattr(tree, "interface"):
+        raise ValueError("Interface socket editing requires the modern Geometry Nodes interface API")
+    token = str(item.get("socket_id") or item.get("name") or "")
+    direction = str(item.get("in_out", "INPUT")).upper()
+    matches = [entry for entry in tree.interface.items_tree
+               if getattr(entry, "item_type", "") == "SOCKET"
+               and entry.in_out == direction
+               and (entry.identifier == token or entry.name == token)]
+    if len(matches) != 1:
+        raise ValueError("Geometry Nodes interface socket not found or ambiguous: " + token)
+    return matches[0]
+
+
+def _set_interface_default(tree, item):
+    socket = _interface_socket(tree, item)
+    if not hasattr(socket, "default_value"):
+        raise ValueError("Interface socket does not support a default value")
+    value = _finite_value(item.get("value"))
+    try:
+        socket.default_value = value
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise ValueError("Interface default is incompatible: " + str(exc))
+    return {"action": "set_interface_default", "socket_id": socket.identifier,
+            "name": socket.name, "in_out": socket.in_out}
+
+
+def _rename_interface_socket(tree, item):
+    socket = _interface_socket(tree, item)
+    new_name = item.get("new_name")
+    if not isinstance(new_name, str) or not new_name.strip() or len(new_name) > 80:
+        raise ValueError("New interface socket name must contain 1-80 characters")
+    if any(entry != socket and getattr(entry, "item_type", "") == "SOCKET"
+           and entry.in_out == socket.in_out and entry.name == new_name
+           for entry in tree.interface.items_tree):
+        raise ValueError("An interface socket with that name already exists")
+    old_name = socket.name
+    socket.name = new_name.strip()
+    return {"action": "rename_interface_socket", "socket_id": socket.identifier,
+            "old_name": old_name, "name": socket.name, "in_out": socket.in_out}
+
+
+def _remove_interface_socket(tree, item, approved_effects):
+    if "destructive" not in approved_effects:
+        raise ValueError("remove_interface_socket requires explicit destructive approval")
+    socket = _interface_socket(tree, item)
+    result = {"action": "remove_interface_socket", "socket_id": socket.identifier,
+              "name": socket.name, "in_out": socket.in_out}
+    tree.interface.remove(socket)
+    return result
+
+
 def apply_node_graph_operations(spec):
     """Apply bounded node graph edits using Blender's native node API."""
     tree = _tree(spec.get("owner_kind"), spec.get("owner_name"), spec.get("tree_type"))
@@ -221,6 +273,12 @@ def apply_node_graph_operations(spec):
             results.append(_set_node_property(tree, item))
         elif action == "add_interface_socket":
             results.append(_add_interface_socket(tree, item))
+        elif action == "set_interface_default":
+            results.append(_set_interface_default(tree, item))
+        elif action == "rename_interface_socket":
+            results.append(_rename_interface_socket(tree, item))
+        elif action == "remove_interface_socket":
+            results.append(_remove_interface_socket(tree, item, spec.get("approved_effects", [])))
         elif action == "remove_node":
             if "destructive" not in spec.get("approved_effects", []):
                 raise ValueError("remove_node requires explicit destructive approval")

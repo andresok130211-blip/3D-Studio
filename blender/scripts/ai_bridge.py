@@ -22,6 +22,7 @@ from node_graph_introspection import build_node_graph_report
 from mesh_geometry_inspection import build_mesh_geometry_report
 from ai_task_runner import run_ai_task
 from project_memory import build_project_memory_report, build_agent_context
+from project_versions import create_version, list_versions, compare_versions, restore_version
 
 
 def build_inspection_payload():
@@ -45,7 +46,7 @@ def execute_task_file(task_file):
 def _arguments():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(description="JSON bridge for AI agents operating Blender")
-    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "memory", "context"))
+    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "memory", "context", "version-create", "version-list", "version-diff", "version-restore"))
     parser.add_argument("--task-file", default="ai_task.json")
     parser.add_argument("--object", default="", help="Object name or _ai_object_id for geometry inspection")
     parser.add_argument("--max-elements", type=int, default=2000)
@@ -54,6 +55,11 @@ def _arguments():
     parser.add_argument("--face-start", type=int, default=0)
     parser.add_argument("--output-file", default="")
     parser.add_argument("--limit", type=int, default=12, help="Maximum recent project history events")
+    parser.add_argument("--label", default="", help="Human-readable version label")
+    parser.add_argument("--from-version", default="", help="Source version ID for comparison")
+    parser.add_argument("--to-version", default="", help="Target version ID for comparison")
+    parser.add_argument("--version-id", default="", help="Version ID for restoration")
+    parser.add_argument("--confirm-restore", action="store_true", help="Confirm overwriting the current project with a saved version")
     return parser.parse_args(argv)
 
 
@@ -72,6 +78,18 @@ def main():
             response = build_project_memory_report(limit=args.limit)
         elif args.command == "context":
             response = build_agent_context(limit=args.limit)
+        elif args.command == "version-create":
+            response = create_version(label=args.label)
+        elif args.command == "version-list":
+            response = list_versions()
+        elif args.command == "version-diff":
+            if not args.from_version or not args.to_version:
+                raise ValueError("version-diff requires --from-version and --to-version")
+            response = compare_versions(args.from_version, args.to_version)
+        elif args.command == "version-restore":
+            if not args.version_id:
+                raise ValueError("version-restore requires --version-id")
+            response = restore_version(args.version_id, confirm=args.confirm_restore)
         elif args.command == "geometry":
             if not args.object:
                 raise ValueError("geometry command requires --object")

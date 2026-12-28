@@ -58,7 +58,6 @@ def _arguments():
     parser.add_argument("--criteria-json", default="{}", help="JSON semantic selector criteria")
     parser.add_argument("--max-results", type=int, default=2000)
     parser.add_argument("--face-indices-json", default="[]", help="JSON array of face indices for semantic annotation")
-    parser.add_argument("--label", default="", help="Semantic part label")
     parser.add_argument("--category", default="", help="Optional semantic part category")
     parser.add_argument("--confidence", type=float, default=1.0, help="AI annotation confidence from 0 to 1")
     parser.add_argument("--source", default="ai_inference", help="Annotation provenance")

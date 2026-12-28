@@ -1,4 +1,5 @@
 """End-to-end smoke test for AI task execution and acceptance verification."""
+import json
 import os
 import sys
 import tempfile
@@ -136,6 +137,39 @@ def main():
     assert os.path.abspath(bpy.data.filepath) == os.path.abspath(saved_project), bpy.data.filepath
     if os.path.exists(saved_project):
         os.remove(saved_project)
+    # Multi-agent handoff metadata must survive as a structured result and
+    # as a scene-level packet that the next agent can retrieve.
+    handoff_result = run_ai_task({
+        "task_id": "ci-agent-handoff",
+        "agent_id": "ci-builder",
+        "role": "builder",
+        "parent_task_id": "ci-parent-task",
+        "context_refs": ["scene://snapshot-001", "task://ci-parent-task"],
+        "artifacts": [{
+            "kind": "preview",
+            "ref": "artifact://preview.png",
+            "description": "Rendered preview awaiting reviewer inspection."
+        }],
+        "handoff": {
+            "status": "needs_review",
+            "summary": "Native scene edit completed; visual review is next.",
+            "next_role": "reviewer",
+            "findings": ["Task acceptance checks passed."],
+            "unresolved_issues": ["Visual quality has not been reviewed."],
+            "recommended_actions": ["Render and inspect the scene preview."]
+        },
+        "operations": {"operations": []}
+    })
+    packet = handoff_result["handoff_packet"]
+    assert handoff_result["agent"]["role"] == "builder"
+    assert packet["status"] == "needs_review"
+    assert packet["next_role"] == "reviewer"
+    assert packet["context_refs"] == ["scene://snapshot-001", "task://ci-parent-task"]
+    assert packet["artifacts"][0]["kind"] == "preview"
+    assert packet["changeset"]["operation_count"] == 0
+    stored_packet = json.loads(bpy.context.scene["ai_agent_handoff_json"])
+    assert stored_packet["summary"] == packet["summary"]
+
     print("AI TASK RUNNER VALIDATION PASSED:", result["task_id"], node_result["task_id"], "atomic rollback")
 
 

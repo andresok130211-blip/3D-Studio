@@ -1,9 +1,12 @@
 """Validation for segmentation-grounded visual edit task planning."""
 import os
 import sys
+import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from visual_edit_planner import build_visual_edit_plan
+from scene_api import apply_operations
+from mesh_geometry_inspection import mesh_data_fingerprint
 
 
 def _reject(call):
@@ -72,6 +75,31 @@ def main():
         {"op": "assign_material_faces", "name": "M"}))
     _reject(lambda: build_visual_edit_plan(
         dict(mapping, faces=[]), {"op": "assign_material_faces", "name": "M"}))
+
+    # A stale mapping must be rejected before a new material is created.
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.mesh.primitive_cube_add()
+    cube = bpy.context.object
+    fresh = mesh_data_fingerprint(cube)
+    apply_operations({"operations": [{
+        "op": "assign_material_faces", "object": cube.name,
+        "name": "Fresh Snapshot Material", "faces": [0],
+        "expected_mesh_fingerprint": fresh,
+    }]})
+    assert cube.data.materials.get("Fresh Snapshot Material") is not None
+    stale = mesh_data_fingerprint(cube)
+    cube.data.vertices[0].co.x += 0.25
+    try:
+        apply_operations({"operations": [{
+            "op": "assign_material_faces", "object": cube.name,
+            "name": "Must Not Be Created", "faces": [0],
+            "expected_mesh_fingerprint": stale,
+        }]})
+    except ValueError as exc:
+        assert "stale" in str(exc).lower(), str(exc)
+    else:
+        raise AssertionError("Stale face-material assignment was accepted")
+    assert cube.data.materials.get("Must Not Be Created") is None
 
     print("AI VISUAL EDIT PLANNER VALIDATION PASSED")
 

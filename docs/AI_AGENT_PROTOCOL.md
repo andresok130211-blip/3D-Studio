@@ -291,3 +291,21 @@ blender --background project.blend --python blender/scripts/ai_bridge.py -- sema
 Labels are stored in a FACE-domain integer mesh attribute (`ai_semantic_part_index`) and an object custom-property registry (`ai_semantic_parts_json`). The registry assigns each part a persistent UUID, label, category, confidence, and provenance. Object renames do not break the annotation. The `.blend` file must be saved to persist changes to disk.
 
 Annotations require explicit face indices from a fresh mesh snapshot; an optional `--expected-mesh-fingerprint` rejects stale selections. Labels do not magically identify geometry: the AI caller remains responsible for correctly identifying the region before annotation. The current API annotates faces on the base mesh and does not automatically propagate labels through topology-changing edits or modifier evaluation. After topology edits, inspect and re-annotate as needed. This is semantic metadata, not a trained vision model.
+
+## Camera-space visual grounding
+
+The visual grounding adapter connects an AI's image understanding to exact Blender geometry. The AI first examines a rendered image and chooses normalized image coordinates (origin at the top-left, both axes in the 0..1 range). Blender then casts camera rays and reports the exact hit object, evaluated face index, world/local hit point, normal, material index, and mesh fingerprint:
+
+```bash
+blender --background project.blend --python blender/scripts/ai_bridge.py -- visual-raycast --camera Camera --screen-points-json '[{"x":0.52,"y":0.41,"id":"suspected_window"}]'
+```
+
+To provide candidate locations for every base-mesh face center in camera space:
+
+```bash
+blender --background project.blend --python blender/scripts/ai_bridge.py -- visual-project --object "Building" --camera Camera --max-faces 5000
+```
+
+The projection output includes normalized image coordinates, depth, world normal, and an in-frame flag. The AI can compare these candidates with the rendered image, then use `visual-raycast` to confirm a pixel against actual scene geometry. Multiple points can be submitted in one request (maximum 500).
+
+Ray casting uses evaluated scene geometry, so modifiers can change the returned face index relative to the editable base mesh. The result explicitly identifies this distinction. Before editing base-mesh faces, inspect the base mesh and use its current fingerprint; do not assume an evaluated face index is a base-mesh index. The adapter does not perform image recognition itself: the calling vision-capable AI interprets the render and supplies candidate image points. It provides deterministic geometric grounding and verification.

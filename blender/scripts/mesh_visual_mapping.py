@@ -53,6 +53,7 @@ def raycast_screen_points(points, camera_reference=None, object_reference=None,
     if target is not None and target.type != "MESH":
         raise ValueError("object filter must reference a MESH object")
 
+    bpy.context.view_layer.update()
     depsgraph = bpy.context.evaluated_depsgraph_get()
     results = []
     for index, point in enumerate(points):
@@ -118,6 +119,7 @@ def project_mesh_face_centers(object_reference, camera_reference=None, max_faces
     if limit < 1 or limit > 10000:
         raise ValueError("max_faces must be between 1 and 10000")
     from bpy_extras.object_utils import world_to_camera_view
+    bpy.context.view_layer.update()
     scene = bpy.context.scene
     faces = []
     for polygon in list(obj.data.polygons)[:limit]:

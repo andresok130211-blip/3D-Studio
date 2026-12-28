@@ -21,6 +21,7 @@ from scene_introspection import build_scene_report
 from node_graph_introspection import build_node_graph_report
 from mesh_geometry_inspection import build_mesh_geometry_report
 from ai_task_runner import run_ai_task
+from project_memory import build_project_memory_report, build_agent_context
 
 
 def build_inspection_payload():
@@ -31,6 +32,7 @@ def build_inspection_payload():
         "scene": build_scene_report(),
         "node_graphs": build_node_graph_report(),
         "operation_catalog": get_operation_catalog(),
+        "project_memory": build_project_memory_report(),
     }
 
 
@@ -43,7 +45,7 @@ def execute_task_file(task_file):
 def _arguments():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(description="JSON bridge for AI agents operating Blender")
-    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry"))
+    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "memory", "context"))
     parser.add_argument("--task-file", default="ai_task.json")
     parser.add_argument("--object", default="", help="Object name or _ai_object_id for geometry inspection")
     parser.add_argument("--max-elements", type=int, default=2000)
@@ -51,6 +53,7 @@ def _arguments():
     parser.add_argument("--edge-start", type=int, default=0)
     parser.add_argument("--face-start", type=int, default=0)
     parser.add_argument("--output-file", default="")
+    parser.add_argument("--limit", type=int, default=12, help="Maximum recent project history events")
     return parser.parse_args(argv)
 
 
@@ -65,6 +68,10 @@ def main():
                 "kind": "blender_ai_operation_catalog",
                 "operation_catalog": get_operation_catalog(),
             }
+        elif args.command == "memory":
+            response = build_project_memory_report(limit=args.limit)
+        elif args.command == "context":
+            response = build_agent_context(limit=args.limit)
         elif args.command == "geometry":
             if not args.object:
                 raise ValueError("geometry command requires --object")

@@ -23,6 +23,7 @@ from mesh_geometry_inspection import build_mesh_geometry_report
 from mesh_semantic_analysis import build_mesh_analysis_report
 from mesh_semantic_selection import select_mesh_elements
 from mesh_semantic_labels import annotate_mesh_faces, list_mesh_parts
+from mesh_visual_mapping import raycast_screen_points, project_mesh_face_centers
 from ai_task_runner import run_ai_task
 from project_memory import build_project_memory_report, build_agent_context
 from project_versions import create_version, list_versions, compare_versions, restore_version
@@ -49,7 +50,7 @@ def execute_task_file(task_file):
 def _arguments():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(description="JSON bridge for AI agents operating Blender")
-    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "mesh-analysis", "mesh-select", "semantic-label", "semantic-parts", "memory", "context", "version-create", "version-list", "version-diff", "version-restore"))
+    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "mesh-analysis", "mesh-select", "semantic-label", "semantic-parts", "visual-raycast", "visual-project", "memory", "context", "version-create", "version-list", "version-diff", "version-restore"))
     parser.add_argument("--task-file", default="ai_task.json")
     parser.add_argument("--object", default="", help="Object name or _ai_object_id for geometry inspection")
     parser.add_argument("--max-elements", type=int, default=2000)
@@ -62,6 +63,10 @@ def _arguments():
     parser.add_argument("--confidence", type=float, default=1.0, help="AI annotation confidence from 0 to 1")
     parser.add_argument("--source", default="ai_inference", help="Annotation provenance")
     parser.add_argument("--expected-mesh-fingerprint", default="", help="Optional stale-snapshot guard")
+    parser.add_argument("--camera", default="", help="Camera object name or AI object UUID")
+    parser.add_argument("--screen-points-json", default="[]", help="JSON array of normalized image points")
+    parser.add_argument("--max-distance", type=float, default=100000.0, help="Maximum ray distance")
+    parser.add_argument("--max-faces", type=int, default=5000, help="Maximum projected face centers")
     parser.add_argument("--vertex-start", type=int, default=0)
     parser.add_argument("--edge-start", type=int, default=0)
     parser.add_argument("--face-start", type=int, default=0)
@@ -141,6 +146,21 @@ def main():
             if not args.object:
                 raise ValueError("semantic-parts command requires --object")
             response = list_mesh_parts(args.object)
+        elif args.command == "visual-raycast":
+            points = json.loads(args.screen_points_json)
+            if not isinstance(points, list):
+                raise ValueError("--screen-points-json must decode to a JSON array")
+            response = raycast_screen_points(
+                points, camera_reference=args.camera or None,
+                object_reference=args.object or None, max_distance=args.max_distance,
+            )
+        elif args.command == "visual-project":
+            if not args.object:
+                raise ValueError("visual-project command requires --object")
+            response = project_mesh_face_centers(
+                args.object, camera_reference=args.camera or None,
+                max_faces=args.max_faces,
+            )
         else:
             response = execute_task_file(args.task_file)
         response = {"status": "success", "data": response}

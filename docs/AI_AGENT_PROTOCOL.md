@@ -265,3 +265,16 @@ blender --background --quiet project.blend --python blender/scripts/ai_bridge.py
 The JSON report includes connected vertex components (with bounded local-space bounds and vertex indices), boundary/wire/non-manifold edge counts, loose vertices, edge-length and face-area summaries, material-region face counts, and topology diagnostics. The report includes the same SHA-256 `mesh_fingerprint` used by topology-edit stale-snapshot protection.
 
 This analysis reads the base mesh only: it does not apply modifiers, change object selection, or mutate the scene. Measurements are in object-local coordinates. Component details are capped (default 200; maximum 1000) to keep responses bounded. For exact vertex/edge/face indices, use the existing paged `geometry` command after analysis. Re-run both analysis and geometry inspection after topology edits.
+
+
+### Semantic element selection
+
+The `mesh-select` bridge command returns stable-for-this-snapshot vertex, edge, or face indices without changing the scene. Example:
+
+```bash
+blender --background project.blend --python blender/scripts/ai_bridge.py -- mesh-select --object "Aircraft Body" --element-type faces --criteria-json '{"normal_axis":"Z","normal_sign":1,"min_normal_alignment":0.9,"area_range":[0.01,10.0]}'
+```
+
+Supported criteria include connected `component_id`, face `material_index`, face normal axis/sign/alignment, face `area_range`, edge `length_range`, edge `boundary_only`/`manifold_only`, and local-space `bounds_min`/`bounds_max`. Criteria are type-checked; unsupported combinations are rejected. The result includes a mesh fingerprint. An agent should pass that fingerprint as `expected_mesh_fingerprint` in the subsequent `mesh_edit` operation, and must re-inspect if the fingerprint check fails.
+
+Selectors are geometric, not semantic vision: they can isolate a connected wing-like component or upward-facing surfaces when topology and coordinates support that inference, but cannot infer that an arbitrary region is a "wing" or "door" without additional scene labels, material conventions, or visual reasoning by the calling AI. Selection results are capped to avoid unbounded JSON payloads.

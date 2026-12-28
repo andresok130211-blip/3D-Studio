@@ -22,6 +22,8 @@ def build_visual_edit_plan(mapping_report, edit_spec, min_coverage=0.0,
     """Return a task envelope and audit metadata without changing the Blender scene."""
     if not isinstance(mapping_report, dict) or mapping_report.get("kind") != "blender_segmentation_mesh_mapping":
         raise ValueError("mapping_report must be a Blender segmentation mapping report")
+    if not isinstance(allow_truncated, bool) or not isinstance(atomic, bool):
+        raise ValueError("allow_truncated and atomic must be boolean values")
     if not isinstance(edit_spec, dict):
         raise ValueError("edit_spec must be an object")
     obj = mapping_report.get("object")

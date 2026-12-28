@@ -309,3 +309,15 @@ blender --background project.blend --python blender/scripts/ai_bridge.py -- visu
 The projection output includes normalized image coordinates, depth, world normal, and an in-frame flag. The AI can compare these candidates with the rendered image, then use `visual-raycast` to confirm a pixel against actual scene geometry. Multiple points can be submitted in one request (maximum 500).
 
 Ray casting uses evaluated scene geometry, so modifiers can change the returned face index relative to the editable base mesh. The result explicitly identifies this distinction. Before editing base-mesh faces, inspect the base mesh and use its current fingerprint; do not assume an evaluated face index is a base-mesh index. The adapter does not perform image recognition itself: the calling vision-capable AI interprets the render and supplies candidate image points. It provides deterministic geometric grounding and verification.
+
+## Camera-to-mesh visual grounding
+
+The bridge can project real base-mesh faces into the active Blender camera frame:
+
+```bash
+blender --background project.blend --python blender/scripts/ai_bridge.py -- mesh-project --object "Aircraft Fuselage" --max-faces 5000
+```
+
+Use `--camera "Camera Name"` to select a camera explicitly, and `--no-projected-vertices` to reduce response size. Each face record contains its mesh face index, normalized image-frame center and depth, projected 2D bounds, optional projected polygon vertices, world normal, material index, and any persistent semantic part label. Coordinates use a bottom-left origin; x/y are normalized to the camera frame and depth is positive in front of the camera.
+
+This provides a machine-readable bridge between a rendered view and real Blender face indices: an external vision-capable AI can inspect the same camera render, identify a region, and correlate it with projected face candidates before calling `semantic-label`. It is not a vision model and does not perform pixel-level segmentation, ray casting, or occlusion resolution. Faces behind other geometry may still be returned as candidates. Use a fresh mesh fingerprint and re-inspect after topology changes. Projection reads the base mesh; modifier-generated geometry is not included.

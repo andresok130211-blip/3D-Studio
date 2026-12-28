@@ -19,7 +19,7 @@ OPERATIONS = {
     "set_dimensions": {"required": ["object", "dimensions"], "optional": [], "effect": "transform", "summary": "Set object dimensions."},
     "set_visibility": {"required": ["object", "visible"], "optional": [], "effect": "visibility", "summary": "Set viewport and render visibility."},
     "set_parent": {"required": ["object"], "optional": ["parent"], "effect": "hierarchy", "summary": "Set or clear parent while preserving world transform."},
-    "assign_material_faces": {"required": ["object", "name", "faces"], "optional": ["color", "metallic", "roughness"], "effect": "materials", "summary": "Assign a material to specified mesh faces."},
+    "assign_material_faces": {"required": ["object", "name", "faces"], "optional": ["color", "metallic", "roughness", "expected_mesh_fingerprint"], "effect": "materials", "summary": "Assign a material to specified mesh faces."},
     "duplicate": {"required": ["object"], "optional": ["new_name", "offset"], "effect": "create", "summary": "Duplicate an object."},
     "delete": {"required": ["object"], "optional": [], "effect": "destructive", "summary": "Delete an object."},
     "join": {"required": ["objects"], "optional": ["name"], "effect": "destructive", "summary": "Join objects into one mesh/object."},

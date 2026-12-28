@@ -331,3 +331,15 @@ The bridge supports both directions between image coordinates and real Blender g
 - `mesh-project --object "Object Name"` returns detailed per-face camera projection including polygon bounds, projected vertices, depth, normals, material index, and persistent semantic labels.
 
 The visibility flag in `visual-project` is a center-sample estimate, not pixel-perfect segmentation: partial face occlusion can be missed. Raycast face indices refer to evaluated geometry and may differ from base-mesh indices when modifiers change topology. Before editing base mesh faces, inspect the base mesh and verify its fingerprint. These operations provide geometric grounding; a vision-capable AI still has to interpret the image and choose relevant screen points or regions.
+
+## AI segmentation contour to mesh mapping
+
+A vision-capable AI can convert an image selection/segmentation into a normalized polygon contour (top-left origin, x/y in 0..1), then ask Blender to map that contour to actual editable base-mesh faces:
+
+```bash
+blender --background project.blend --python blender/scripts/ai_bridge.py -- segment-map --object "Aircraft Fuselage" --camera Camera --mask-polygon-json '[[0.12,0.28],[0.44,0.24],[0.53,0.48],[0.18,0.56]]' --min-overlap 0.3 --sample-grid 16 --visible-only
+```
+
+The result returns matching face indices, approximate mask coverage per face, projected bounds, material index, existing semantic labels, and the current mesh fingerprint. Use that fingerprint when creating semantic annotations or preparing a later edit. The contour may be concave; coverage is estimated by deterministic point sampling inside each projected face. Increase `--sample-grid` for more precise sampling at additional CPU cost. `--visible-only` adds a camera-to-face-center ray check.
+
+This is the geometry side of segmentation, not an image segmentation model: the caller must supply a contour produced by a vision model or another segmentation tool. Sampling is approximate and can miss thin features or partial occlusion. Visibility is tested at the face center only. The mapper uses base-mesh polygons; topology-changing modifiers can make evaluated render geometry differ. Always inspect the current mesh and verify the returned fingerprint before annotating or editing.

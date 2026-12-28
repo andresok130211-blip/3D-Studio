@@ -26,6 +26,7 @@ from mesh_semantic_labels import annotate_mesh_faces, list_mesh_parts
 from visual_mesh_projection import project_mesh_faces
 from mesh_visual_mapping import raycast_screen_points, project_mesh_face_centers
 from mesh_segmentation_mapping import map_segmentation_polygon
+from visual_edit_planner import build_visual_edit_plan
 from ai_task_runner import run_ai_task
 from project_memory import build_project_memory_report, build_agent_context
 from project_versions import create_version, list_versions, compare_versions, restore_version
@@ -52,7 +53,7 @@ def execute_task_file(task_file):
 def _arguments():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(description="JSON bridge for AI agents operating Blender")
-    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "mesh-analysis", "mesh-select", "semantic-label", "semantic-parts", "visual-raycast", "visual-project", "mesh-project", "segment-map", "memory", "context", "version-create", "version-list", "version-diff", "version-restore"))
+    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "mesh-analysis", "mesh-select", "semantic-label", "semantic-parts", "visual-raycast", "visual-project", "mesh-project", "segment-map", "plan-segment-edit", "memory", "context", "version-create", "version-list", "version-diff", "version-restore"))
     parser.add_argument("--task-file", default="ai_task.json")
     parser.add_argument("--object", default="", help="Object name or _ai_object_id for geometry inspection")
     parser.add_argument("--max-elements", type=int, default=2000)
@@ -70,6 +71,11 @@ def _arguments():
     parser.add_argument("--no-projected-vertices", action="store_true", help="Omit per-face projected vertex coordinates")
     parser.add_argument("--screen-points-json", default="[]", help="JSON array of normalized image points")
     parser.add_argument("--mask-polygon-json", default="[]", help="JSON array of normalized [x,y] segmentation contour points")
+    parser.add_argument("--mapping-file", default="", help="JSON segmentation mapping report for visual edit planning")
+    parser.add_argument("--edit-spec-json", default="{}", help="JSON edit operation specification for visual planning")
+    parser.add_argument("--min-coverage", type=float, default=0.0, help="Minimum segmentation coverage required for a face to enter the edit plan")
+    parser.add_argument("--allow-truncated", action="store_true", help="Explicitly allow planning from a truncated segmentation mapping")
+    parser.add_argument("--atomic", action="store_true", help="Mark the generated task for atomic execution (requires a saved .blend project)")
     parser.add_argument("--min-overlap", type=float, default=0.25, help="Minimum sampled face coverage by segmentation mask")
     parser.add_argument("--sample-grid", type=int, default=12, help="Per-face sampling grid from 2 to 32")
     parser.add_argument("--visible-only", action="store_true", help="Keep faces whose centers pass camera ray visibility checks")
@@ -171,6 +177,18 @@ def main():
                 args.object, contour, camera_reference=args.camera or None,
                 min_overlap=args.min_overlap, sample_grid=args.sample_grid,
                 max_faces=args.max_faces, visible_only=args.visible_only,
+            )
+        elif args.command == "plan-segment-edit":
+            if not args.mapping_file:
+                raise ValueError("plan-segment-edit requires --mapping-file")
+            with open(args.mapping_file, "r", encoding="utf-8") as handle:
+                mapping_report = json.load(handle)
+            edit_spec = json.loads(args.edit_spec_json)
+            if not isinstance(edit_spec, dict):
+                raise ValueError("--edit-spec-json must decode to a JSON object")
+            response = build_visual_edit_plan(
+                mapping_report, edit_spec, min_coverage=args.min_coverage,
+                allow_truncated=args.allow_truncated, atomic=args.atomic,
             )
         elif args.command == "visual-raycast":
             points = json.loads(args.screen_points_json)

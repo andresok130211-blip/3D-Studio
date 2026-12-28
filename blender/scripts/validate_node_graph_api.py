@@ -71,9 +71,40 @@ def main():
     assert extended["operation_count"] == 5, extended
     graph = next(item for item in build_node_graph_report()["graphs"]
                  if item["owner_kind"] == "GEOMETRY_NODES")
-    assert any(item["name"] == "Strength" and item["in_out"] == "INPUT"
-               for item in graph["interface"]), graph
+    strength_socket = next(item for item in graph["interface"]
+                           if item["name"] == "Strength" and item["in_out"] == "INPUT")
     assert any(item["label"] == "AI Controlled Transform" for item in graph["nodes"]), graph
+    interface_edit = apply_node_graph_operations({
+        "owner_kind": "GEOMETRY_NODES", "owner_name": cube.name + "/" + modifier.name,
+        "operations": [
+            {"action": "set_interface_default", "socket_id": strength_socket["identifier"],
+             "in_out": "INPUT", "value": 0.5},
+            {"action": "rename_interface_socket", "socket_id": strength_socket["identifier"],
+             "in_out": "INPUT", "new_name": "Influence"},
+        ],
+    })
+    assert interface_edit["operation_count"] == 2, interface_edit
+    graph = next(item for item in build_node_graph_report()["graphs"]
+                 if item["owner_kind"] == "GEOMETRY_NODES")
+    influence = next(item for item in graph["interface"] if item["name"] == "Influence")
+    assert abs(influence["default_value"] - 0.5) < 1e-6, influence
+    try:
+        apply_node_graph_operations({
+            "owner_kind": "GEOMETRY_NODES", "owner_name": cube.name + "/" + modifier.name,
+            "operations": [{"action": "remove_interface_socket",
+                            "socket_id": influence["identifier"], "in_out": "INPUT"}],
+        })
+    except ValueError as exc:
+        assert "approval" in str(exc).lower(), str(exc)
+    else:
+        raise AssertionError("Interface socket removal must require approval")
+    socket_removal = apply_node_graph_operations({
+        "owner_kind": "GEOMETRY_NODES", "owner_name": cube.name + "/" + modifier.name,
+        "approved_effects": ["destructive"],
+        "operations": [{"action": "remove_interface_socket",
+                        "socket_id": influence["identifier"], "in_out": "INPUT"}],
+    })
+    assert socket_removal["operation_count"] == 1, socket_removal
     try:
         apply_node_graph_operations({
             "owner_kind": "GEOMETRY_NODES", "owner_name": cube.name + "/" + modifier.name,
@@ -91,7 +122,8 @@ def main():
     assert removed["operation_count"] == 1
     print("AI NODE GRAPH EDITING PASSED:", {
         "material": result, "geometry_nodes": gn_result,
-        "extended": extended, "approved_removal": removed
+        "extended": extended, "interface_edit": interface_edit,
+        "socket_removal": socket_removal, "approved_removal": removed
     })
 
 

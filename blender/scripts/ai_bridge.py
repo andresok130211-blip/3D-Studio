@@ -23,6 +23,7 @@ from mesh_geometry_inspection import build_mesh_geometry_report
 from mesh_semantic_analysis import build_mesh_analysis_report
 from mesh_semantic_selection import select_mesh_elements
 from mesh_semantic_labels import annotate_mesh_faces, list_mesh_parts
+from visual_mesh_projection import project_mesh_faces
 from mesh_visual_mapping import raycast_screen_points, project_mesh_face_centers
 from ai_task_runner import run_ai_task
 from project_memory import build_project_memory_report, build_agent_context
@@ -63,6 +64,9 @@ def _arguments():
     parser.add_argument("--confidence", type=float, default=1.0, help="AI annotation confidence from 0 to 1")
     parser.add_argument("--source", default="ai_inference", help="Annotation provenance")
     parser.add_argument("--expected-mesh-fingerprint", default="", help="Optional stale-snapshot guard")
+    parser.add_argument("--camera", default="", help="Camera object name for mesh projection; defaults to scene camera")
+    parser.add_argument("--max-faces", type=int, default=5000, help="Maximum projected mesh faces")
+    parser.add_argument("--no-projected-vertices", action="store_true", help="Omit per-face projected vertex coordinates")
     parser.add_argument("--camera", default="", help="Camera object name or AI object UUID")
     parser.add_argument("--screen-points-json", default="[]", help="JSON array of normalized image points")
     parser.add_argument("--max-distance", type=float, default=100000.0, help="Maximum ray distance")
@@ -146,6 +150,14 @@ def main():
             if not args.object:
                 raise ValueError("semantic-parts command requires --object")
             response = list_mesh_parts(args.object)
+        elif args.command == "mesh-project":
+            if not args.object:
+                raise ValueError("mesh-project command requires --object")
+            response = project_mesh_faces(
+                args.object, camera_reference=args.camera or None,
+                max_faces=args.max_faces,
+                include_vertices=not args.no_projected_vertices,
+            )
         elif args.command == "visual-raycast":
             points = json.loads(args.screen_points_json)
             if not isinstance(points, list):

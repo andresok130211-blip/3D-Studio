@@ -491,6 +491,14 @@ def apply_operations(spec):
             obj = _object(op.get("object"))
             if obj.type != "MESH":
                 raise ValueError("Face material assignment requires a mesh")
+            expected_fingerprint = op.get("expected_mesh_fingerprint")
+            if expected_fingerprint is not None:
+                if not isinstance(expected_fingerprint, str) or len(expected_fingerprint) != 64:
+                    raise ValueError("expected_mesh_fingerprint must be a SHA-256 hex string")
+                from mesh_geometry_inspection import mesh_data_fingerprint
+                actual_fingerprint = mesh_data_fingerprint(obj)
+                if not hmac.compare_digest(expected_fingerprint.lower(), actual_fingerprint):
+                    raise ValueError("Mesh snapshot is stale; inspect the object again before assigning face materials")
             mat = _material(op)
             existing = obj.data.materials.find(mat.name)
             if existing < 0:

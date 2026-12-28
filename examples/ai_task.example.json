@@ -1,24 +1,122 @@
 {
   "schema_version": "1.0",
   "task_id": "create-product-blockout-001",
-  "approved_effects": ["destructive"],
+  "approved_effects": [
+    "destructive"
+  ],
   "task": "Create a simple editable product blockout with a beveled body and a camera-ready scene.",
   "operations": {
     "operations": [
-      {"op": "clear_scene"},
-      {"op": "add_primitive", "primitive": "CUBE", "name": "Product Body", "location": [0, 0, 1], "scale": [2, 1, 0.5]},
-      {"op": "add_modifier", "object": "Product Body", "modifier": "BEVEL", "name": "Soft Edges", "settings": {"width": 0.08, "segments": 3}},
-      {"op": "set_material", "object": "Product Body", "name": "Body Material", "color": [0.12, 0.22, 0.34, 1], "metallic": 0.35, "roughness": 0.3},
-      {"op": "add_camera", "name": "AI Camera", "location": [6, -8, 5], "target": [0, 0, 1]},
-      {"op": "add_light", "name": "AI Key Light", "type": "AREA", "location": [4, -4, 6], "energy": 1200, "size": 5}
+      {
+        "op": "clear_scene"
+      },
+      {
+        "op": "add_primitive",
+        "primitive": "CUBE",
+        "name": "Product Body",
+        "location": [
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          2,
+          1,
+          0.5
+        ]
+      },
+      {
+        "op": "add_modifier",
+        "object": "Product Body",
+        "modifier": "BEVEL",
+        "name": "Soft Edges",
+        "settings": {
+          "width": 0.08,
+          "segments": 3
+        }
+      },
+      {
+        "op": "set_material",
+        "object": "Product Body",
+        "name": "Body Material",
+        "color": [
+          0.12,
+          0.22,
+          0.34,
+          1
+        ],
+        "metallic": 0.35,
+        "roughness": 0.3
+      },
+      {
+        "op": "add_camera",
+        "name": "AI Camera",
+        "location": [
+          6,
+          -8,
+          5
+        ],
+        "target": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "op": "add_light",
+        "name": "AI Key Light",
+        "type": "AREA",
+        "location": [
+          4,
+          -4,
+          6
+        ],
+        "energy": 1200,
+        "size": 5
+      }
     ]
   },
   "acceptance": {
-    "required_objects": ["Product Body"],
-    "object_types": {"Product Body": "MESH"},
-    "minimum_faces": {"Product Body": 6},
+    "required_objects": [
+      "Product Body"
+    ],
+    "object_types": {
+      "Product Body": "MESH"
+    },
+    "minimum_faces": {
+      "Product Body": 6
+    },
     "min_mesh_count": 1,
     "require_camera": true,
     "require_light": true
+  },
+  "agent_id": "chatgpt-session",
+  "role": "builder",
+  "parent_task_id": "create-product-blockout-001",
+  "context_refs": [
+    "scene://initial-inspection",
+    "task://create-product-blockout-001"
+  ],
+  "artifacts": [
+    {
+      "kind": "operation_batch",
+      "ref": "inline://operations",
+      "description": "Native Blender operations executed by this task."
+    }
+  ],
+  "handoff": {
+    "status": "ready",
+    "summary": "Product blockout created and acceptance criteria passed.",
+    "next_role": "reviewer",
+    "findings": [
+      "Body mesh exists with a bevel modifier.",
+      "Camera and key light are present."
+    ],
+    "unresolved_issues": [
+      "Visual preview still requires human or vision-agent review."
+    ],
+    "recommended_actions": [
+      "Render a preview and inspect proportions and material response."
+    ]
   }
 }

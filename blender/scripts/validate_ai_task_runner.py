@@ -28,7 +28,7 @@ def main():
     result = run_ai_task(task)
     assert result["status"] == "verified", result
     assert result["verification"]["passed"]
-    assert bpy.context.scene.objects.get("Renamed Contract Cube") is not None
+    assert bpy.context.scene.objects.get("AI Contract Cube") is not None
     assert bpy.context.scene.get("ai_task_result_json")
 
     # Durable identity criteria must continue to resolve after an object rename.
@@ -72,12 +72,12 @@ def main():
         assert "Explicit approval required" in str(exc), str(exc)
     else:
         raise AssertionError("Destructive operation should require explicit approval")
-    assert bpy.context.scene.objects.get("AI Contract Cube") is not None
+    assert bpy.context.scene.objects.get("Renamed Contract Cube") is not None
 
     approved = run_ai_task({
         "task_id": "ci-approved-delete",
         "approved_effects": ["destructive"],
-        "operations": {"operations": [{"op": "delete", "object": "AI Contract Cube"}]},
+        "operations": {"operations": [{"op": "delete", "object": "Renamed Contract Cube"}]},
     })
     assert approved["preflight"]["approval"]["passed"]
     assert bpy.context.scene.objects.get("Renamed Contract Cube") is None

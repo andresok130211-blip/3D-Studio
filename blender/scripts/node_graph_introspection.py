@@ -48,10 +48,36 @@ def inspect_node_tree(tree, owner_kind, owner_name):
         "to_socket": link.to_socket.name,
         "is_valid": bool(getattr(link, "is_valid", True)),
     } for link in tree.links]
+    interface_items = []
+    if getattr(tree, "bl_idname", "") == "GeometryNodeTree":
+        if hasattr(tree, "interface"):
+            for socket in tree.interface.items_tree:
+                if getattr(socket, "item_type", "") == "SOCKET":
+                    entry = {
+                        "name": socket.name,
+                        "identifier": getattr(socket, "identifier", socket.name),
+                        "in_out": getattr(socket, "in_out", None),
+                        "socket_type": getattr(socket, "socket_type", None),
+                    }
+                    if hasattr(socket, "default_value"):
+                        try:
+                            entry["default_value"] = _plain(socket.default_value)
+                        except Exception:
+                            entry["default_value"] = None
+                    interface_items.append(entry)
+        else:
+            for direction, sockets in (("INPUT", tree.inputs), ("OUTPUT", tree.outputs)):
+                for socket in sockets:
+                    entry = {"name": socket.name, "identifier": socket.identifier,
+                             "in_out": direction, "socket_type": socket.bl_socket_idname}
+                    if hasattr(socket, "default_value"):
+                        entry["default_value"] = _plain(socket.default_value)
+                    interface_items.append(entry)
     return {
         "owner_kind": owner_kind,
         "owner_name": owner_name,
         "tree_name": tree.name,
+        "interface": interface_items,
         "tree_type": getattr(tree, "bl_idname", None),
         "node_count": len(nodes),
         "link_count": len(links),

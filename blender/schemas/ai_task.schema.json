@@ -154,6 +154,121 @@
         }
       },
       "additionalProperties": false
+    },
+    "agent_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Stable identifier of the agent producing this task."
+    },
+    "role": {
+      "enum": [
+        "inspector",
+        "planner",
+        "builder",
+        "reviewer"
+      ],
+      "description": "Protocol role of the agent producing this task."
+    },
+    "parent_task_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "context_refs": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2048
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "ref"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "handoff": {
+      "type": "object",
+      "required": [
+        "status",
+        "summary",
+        "next_role"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "ready",
+            "blocked",
+            "needs_review",
+            "complete"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "next_role": {
+          "enum": [
+            "inspector",
+            "planner",
+            "builder",
+            "reviewer",
+            "user",
+            "none"
+          ]
+        },
+        "findings": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "unresolved_issues": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "recommended_actions": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from operation_catalog import OPERATIONS, validate_operation_batch
 from scene_api import apply_operations
 from scene_introspection import build_scene_report
+from project_memory import record_verified_task
 
 TASK_SCHEMA_VERSION = "1.0"
 
@@ -294,6 +295,7 @@ def run_ai_task(task):
     json.dumps(result, allow_nan=False)
     bpy.context.scene["ai_task_result_json"] = json.dumps(result, ensure_ascii=False, allow_nan=False)
     bpy.context.scene["ai_agent_handoff_json"] = json.dumps(result["handoff_packet"], ensure_ascii=False, allow_nan=False)
+    result["project_history_event"] = record_verified_task(result, scene=bpy.context.scene, scene_report=after)
     return result
 
 

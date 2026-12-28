@@ -142,7 +142,7 @@ The repository currently provides a native Blender operation API, scene and node
 
 ## Node graph editing contract
 
-AI agents can edit real Blender node trees through the `node_graph_edit` scene operation. The owner is explicit: `MATERIAL`, `WORLD`, `COMPOSITOR`, or `GEOMETRY_NODES`. Geometry Nodes targets use `Object/Modifier` and must refer to an existing Geometry Nodes modifier. Supported actions are `add_node`, `set_input`, `link`, `remove_link`, `set_node_property`, `add_interface_socket`, and `remove_node`. Socket names or identifiers are resolved against the live tree, and incompatible socket types are rejected. Removing a node is destructive and requires the task envelope's `approved_effects: ["destructive"]`.
+AI agents can edit real Blender node trees through the `node_graph_edit` scene operation. The owner is explicit: `MATERIAL`, `WORLD`, `COMPOSITOR`, or `GEOMETRY_NODES`. Geometry Nodes targets use `Object/Modifier` and must refer to an existing Geometry Nodes modifier. Supported actions are `add_node`, `set_input`, `link`, `remove_link`, `set_node_property`, `add_interface_socket`, `set_interface_default`, `rename_interface_socket`, `remove_interface_socket`, and `remove_node`. Socket names or identifiers are resolved against the live tree, and incompatible socket types are rejected. Removing a node is destructive and requires the task envelope's `approved_effects: ["destructive"]`.
 
 Example material graph edit:
 
@@ -198,3 +198,6 @@ The geometry inspection response includes a SHA-256 mesh_fingerprint calculated 
 - remove_node: delete a node and its attached links. This requires task-level approved_effects: ["destructive"] approval.
 
 Geometry Nodes inspection now includes the group interface, not just the internal node and link inventory. Use the fresh report after adding interface sockets because Blender may update socket identifiers.
+
+
+Geometry Nodes interface sockets can be addressed by their stable Blender identifier (preferred) or by a unique name plus direction. Agents can set defaults and rename sockets without depending on display names. Removing an interface socket is destructive and requires task-level approval, just like removing a node.

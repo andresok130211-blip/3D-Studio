@@ -23,6 +23,7 @@ from mesh_geometry_inspection import build_mesh_geometry_report
 from mesh_semantic_analysis import build_mesh_analysis_report
 from mesh_semantic_selection import select_mesh_elements
 from mesh_semantic_labels import annotate_mesh_faces, list_mesh_parts
+from mesh_semantic_graph import build_scene_semantic_graph
 from visual_mesh_projection import project_mesh_faces
 from mesh_visual_mapping import raycast_screen_points, project_mesh_face_centers
 from mesh_segmentation_mapping import map_segmentation_polygon
@@ -53,7 +54,7 @@ def execute_task_file(task_file):
 def _arguments():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(description="JSON bridge for AI agents operating Blender")
-    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "mesh-analysis", "mesh-select", "semantic-label", "semantic-parts", "visual-raycast", "visual-project", "mesh-project", "segment-map", "plan-segment-edit", "memory", "context", "version-create", "version-list", "version-diff", "version-restore"))
+    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "mesh-analysis", "mesh-select", "semantic-label", "semantic-parts", "semantic-graph", "visual-raycast", "visual-project", "mesh-project", "segment-map", "plan-segment-edit", "memory", "context", "version-create", "version-list", "version-diff", "version-restore"))
     parser.add_argument("--task-file", default="ai_task.json")
     parser.add_argument("--object", default="", help="Object name or _ai_object_id for geometry inspection")
     parser.add_argument("--max-elements", type=int, default=2000)
@@ -66,6 +67,7 @@ def _arguments():
     parser.add_argument("--confidence", type=float, default=1.0, help="AI annotation confidence from 0 to 1")
     parser.add_argument("--source", default="ai_inference", help="Annotation provenance")
     parser.add_argument("--expected-mesh-fingerprint", default="", help="Optional stale-snapshot guard")
+    parser.add_argument("--include-unlabeled", action="store_true", help="Include unassigned mesh regions in semantic graph")
     parser.add_argument("--camera", default="", help="Camera object name for mesh projection; defaults to scene camera")
     parser.add_argument("--max-faces", type=int, default=5000, help="Maximum projected mesh faces")
     parser.add_argument("--no-projected-vertices", action="store_true", help="Omit per-face projected vertex coordinates")
@@ -159,6 +161,11 @@ def main():
             if not args.object:
                 raise ValueError("semantic-parts command requires --object")
             response = list_mesh_parts(args.object)
+        elif args.command == "semantic-graph":
+            response = build_scene_semantic_graph(
+                object_reference=args.object or None,
+                include_unlabeled=args.include_unlabeled,
+            )
         elif args.command == "mesh-project":
             if not args.object:
                 raise ValueError("mesh-project command requires --object")

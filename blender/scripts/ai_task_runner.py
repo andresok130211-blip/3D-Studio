@@ -161,6 +161,38 @@ def run_ai_task(task):
 
     task_id = str(task.get("task_id", "blender-task"))[:100]
     acceptance = task.get("acceptance", {})
+    agent_id = task.get("agent_id")
+    role = task.get("role")
+    parent_task_id = task.get("parent_task_id")
+    context_refs = task.get("context_refs", [])
+    artifacts = task.get("artifacts", [])
+    handoff = task.get("handoff")
+    if agent_id is not None and (not isinstance(agent_id, str) or not agent_id.strip() or len(agent_id) > 120):
+        raise ValueError("agent_id must be a non-empty string up to 120 characters")
+    if role is not None and role not in {"inspector", "planner", "builder", "reviewer"}:
+        raise ValueError("role must be inspector, planner, builder, or reviewer")
+    if parent_task_id is not None and (not isinstance(parent_task_id, str) or not parent_task_id.strip() or len(parent_task_id) > 100):
+        raise ValueError("parent_task_id must be a non-empty string up to 100 characters")
+    if not isinstance(context_refs, list) or len(context_refs) > 100 or any(not isinstance(ref, str) or not ref.strip() or len(ref) > 2048 for ref in context_refs):
+        raise ValueError("context_refs must be an array of non-empty strings up to 2048 characters")
+    if not isinstance(artifacts, list) or len(artifacts) > 100:
+        raise ValueError("artifacts must be an array with at most 100 entries")
+    for artifact in artifacts:
+        if not isinstance(artifact, dict) or not isinstance(artifact.get("kind"), str) or not artifact["kind"].strip() or not isinstance(artifact.get("ref"), str) or not artifact["ref"].strip():
+            raise ValueError("each artifact requires non-empty kind and ref strings")
+        if set(artifact) - {"kind", "ref", "description"}:
+            raise ValueError("artifact contains unsupported fields")
+    if handoff is not None:
+        if not isinstance(handoff, dict) or handoff.get("status") not in {"ready", "blocked", "needs_review", "complete"}:
+            raise ValueError("handoff.status must be ready, blocked, needs_review, or complete")
+        if handoff.get("next_role") not in {"inspector", "planner", "builder", "reviewer", "user", "none"}:
+            raise ValueError("handoff.next_role is invalid")
+        if not isinstance(handoff.get("summary"), str) or len(handoff["summary"]) > 4000:
+            raise ValueError("handoff.summary must be a string up to 4000 characters")
+        for field in ("findings", "unresolved_issues", "recommended_actions"):
+            values = handoff.get(field, [])
+            if not isinstance(values, list) or len(values) > 100 or any(not isinstance(value, str) or len(value) > 1000 for value in values):
+                raise ValueError("handoff." + field + " must be an array of strings up to 1000 characters")
     if not isinstance(acceptance, dict):
         raise ValueError("acceptance must be an object")
 
@@ -222,6 +254,25 @@ def run_ai_task(task):
         "schema_version": TASK_SCHEMA_VERSION,
         "report_kind": "blender_ai_task_result",
         "task_id": task_id,
+        "agent": {"agent_id": agent_id, "role": role, "parent_task_id": parent_task_id},
+        "handoff_packet": {
+            "context_refs": context_refs,
+            "artifacts": artifacts,
+            "status": handoff.get("status") if handoff else None,
+            "summary": handoff.get("summary") if handoff else None,
+            "next_role": handoff.get("next_role") if handoff else None,
+            "findings": handoff.get("findings", []) if handoff else [],
+            "unresolved_issues": handoff.get("unresolved_issues", []) if handoff else [],
+            "recommended_actions": handoff.get("recommended_actions", []) if handoff else [],
+            "changeset": {
+                "operation_count": len(execution),
+                "operations": [item.get("op") for item in operations.get("operations", []) if isinstance(item, dict)],
+                "object_count_before": before["scene"]["object_count"],
+                "object_count_after": after["scene"]["object_count"],
+                "active_camera_before": before["scene"]["active_camera"],
+                "active_camera_after": after["scene"]["active_camera"]
+            }
+        },
         "task": str(task.get("task", ""))[:4000],
         "status": "verified" if verification["passed"] else "verification_failed",
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -242,6 +293,7 @@ def run_ai_task(task):
     }
     json.dumps(result, allow_nan=False)
     bpy.context.scene["ai_task_result_json"] = json.dumps(result, ensure_ascii=False, allow_nan=False)
+    bpy.context.scene["ai_agent_handoff_json"] = json.dumps(result["handoff_packet"], ensure_ascii=False, allow_nan=False)
     return result
 
 

@@ -135,8 +135,8 @@ def _approval_preflight(operations, approved_effects):
     for item in operations.get("operations", []):
         if isinstance(item, dict) and item.get("op") == "node_graph_edit":
             nested = item.get("operations", [])
-            if any(isinstance(action, dict) and action.get("action") == "remove_node"
-                   for action in nested):
+            if any(isinstance(action, dict) and action.get("action") in
+                   {"remove_node", "remove_interface_socket"} for action in nested):
                 required_effects.add("destructive")
     required = sorted(required_effects)
     missing = [effect for effect in required if effect not in approved_effects]

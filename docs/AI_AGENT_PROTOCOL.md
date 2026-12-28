@@ -12,7 +12,7 @@ The protocol is designed to be usable by ChatGPT and by other agents that can ex
 2. **Inspect** — run `scene_introspection.build_scene_report()` against the current scene. Never assume object names, dimensions, materials, or topology.
 3. **Plan** — prepare an ordered `operations` batch. Include expected changes and identify destructive steps.
 4. **Preflight** — call `operation_catalog.validate_operation_batch()`. Stop if it reports errors. Ask for approval before destructive edits, overwrites, or external file imports when the user's intent does not clearly authorize them.
-5. **Approve and execute** — include `approved_effects` in the task envelope for any batch containing `destructive` or `external_io` operations. The runner rejects those batches before scene mutation unless the matching effect is explicitly approved. Then it passes the batch to `scene_api.apply_operations()`. Operations execute sequentially; a later failure does not automatically roll back earlier successful operations.
+5. **Approve and execute** — include `approved_effects` in the task envelope for any batch containing `destructive` or `external_io` operations. The runner rejects those batches before scene mutation unless the matching effect is explicitly approved. Then it passes the batch to `scene_api.apply_operations()`. Operations execute sequentially by default. Set `atomic: true` to checkpoint a saved .blend project before execution; on operation failure or failed acceptance criteria, the runner restores the checkpoint and reopens the original project path. Atomic mode requires a saved project and protects Blender scene state, not external side effects such as files written by an importer/exporter.
 6. **Inspect again** — create a fresh scene report and compare it with the original snapshot.
 7. **Verify** — evaluate task acceptance criteria, geometry diagnostics, material assignments, UVs, camera/light setup, and render settings.
 8. **Preview** — render a preview and inspect it. A successful script exit is not proof that the visual result is correct.
@@ -33,6 +33,7 @@ A task contains:
 - `schema_version` — currently `1.0`;
 - `task_id` — stable identifier for logs and multi-agent handoff;
 - `task` — concise natural-language goal;
+- `atomic` — optional boolean; when true, checkpoint the saved .blend project and restore it if an operation or acceptance check fails. Atomic mode requires a saved project file; it does not undo external side effects outside the .blend scene;
 - `operations.operations` — ordered native Blender operation objects;
 - `acceptance` — measurable conditions checked after execution.
 
@@ -132,7 +133,7 @@ An agent must not assume another agent's hidden context. All necessary state sho
 - Inspect before editing and after every meaningful batch.
 - Do not silently delete, overwrite, apply modifiers, or import arbitrary external paths.
 - Keep operations small enough to diagnose, but group related edits when their dependencies are clear.
-- On failure, inspect the current scene before retrying; do not blindly replay a partially completed batch.
+- On failure in non-atomic mode, inspect the current scene before retrying; do not blindly replay a partially completed batch. Prefer atomic mode for multi-step edits when the project is saved. If rollback reports an unrecoverable error, preserve and inspect the reported recovery file before continuing.
 - Validate the rendered result as well as the data model.
 - Never claim an autonomous task loop or live cloud desktop is deployed until the corresponding agent runtime and persistent host actually exist.
 

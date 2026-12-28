@@ -9,6 +9,7 @@
     "task_id": {"type": "string", "minLength": 1, "maxLength": 100},
     "approved_effects": {"type": "array", "uniqueItems": true, "items": {"enum": ["destructive", "external_io"]}},
     "task": {"type": "string", "maxLength": 4000},
+    "atomic": {"type": "boolean", "default": false, "description": "Save a .blend checkpoint and restore it if execution or acceptance verification fails. Requires an already saved project."},
     "operations": {
       "type": "object",
       "required": ["operations"],

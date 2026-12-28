@@ -51,7 +51,7 @@ def execute_task_file(task_file):
 def _arguments():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(description="JSON bridge for AI agents operating Blender")
-    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "mesh-analysis", "mesh-select", "semantic-label", "semantic-parts", "visual-raycast", "visual-project", "memory", "context", "version-create", "version-list", "version-diff", "version-restore"))
+    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "mesh-analysis", "mesh-select", "semantic-label", "semantic-parts", "visual-raycast", "visual-project", "mesh-project", "memory", "context", "version-create", "version-list", "version-diff", "version-restore"))
     parser.add_argument("--task-file", default="ai_task.json")
     parser.add_argument("--object", default="", help="Object name or _ai_object_id for geometry inspection")
     parser.add_argument("--max-elements", type=int, default=2000)
@@ -67,10 +67,8 @@ def _arguments():
     parser.add_argument("--camera", default="", help="Camera object name for mesh projection; defaults to scene camera")
     parser.add_argument("--max-faces", type=int, default=5000, help="Maximum projected mesh faces")
     parser.add_argument("--no-projected-vertices", action="store_true", help="Omit per-face projected vertex coordinates")
-    parser.add_argument("--camera", default="", help="Camera object name or AI object UUID")
     parser.add_argument("--screen-points-json", default="[]", help="JSON array of normalized image points")
     parser.add_argument("--max-distance", type=float, default=100000.0, help="Maximum ray distance")
-    parser.add_argument("--max-faces", type=int, default=5000, help="Maximum projected face centers")
     parser.add_argument("--vertex-start", type=int, default=0)
     parser.add_argument("--edge-start", type=int, default=0)
     parser.add_argument("--face-start", type=int, default=0)

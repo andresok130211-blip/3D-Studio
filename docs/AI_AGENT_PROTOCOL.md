@@ -321,3 +321,13 @@ blender --background project.blend --python blender/scripts/ai_bridge.py -- mesh
 Use `--camera "Camera Name"` to select a camera explicitly, and `--no-projected-vertices` to reduce response size. Each face record contains its mesh face index, normalized image-frame center and depth, projected 2D bounds, optional projected polygon vertices, world normal, material index, and any persistent semantic part label. Coordinates use a bottom-left origin; x/y are normalized to the camera frame and depth is positive in front of the camera.
 
 This provides a machine-readable bridge between a rendered view and real Blender face indices: an external vision-capable AI can inspect the same camera render, identify a region, and correlate it with projected face candidates before calling `semantic-label`. It is not a vision model and does not perform pixel-level segmentation, ray casting, or occlusion resolution. Faces behind other geometry may still be returned as candidates. Use a fresh mesh fingerprint and re-inspect after topology changes. Projection reads the base mesh; modifier-generated geometry is not included.
+
+## Camera-space visual grounding and occlusion checks
+
+The bridge supports both directions between image coordinates and real Blender geometry:
+
+- `visual-project --object "Object Name"` projects base-mesh face centers into normalized top-left-origin image coordinates and performs a camera-to-face-center ray cast to estimate whether each center is visible.
+- `visual-raycast --camera "Camera" --screen-points-json '[{"x":0.5,"y":0.5}]'` casts rays through selected image points and returns the nearest evaluated scene hit, object, face index, hit position, normal, and distance.
+- `mesh-project --object "Object Name"` returns detailed per-face camera projection including polygon bounds, projected vertices, depth, normals, material index, and persistent semantic labels.
+
+The visibility flag in `visual-project` is a center-sample estimate, not pixel-perfect segmentation: partial face occlusion can be missed. Raycast face indices refer to evaluated geometry and may differ from base-mesh indices when modifiers change topology. Before editing base mesh faces, inspect the base mesh and verify its fingerprint. These operations provide geometric grounding; a vision-capable AI still has to interpret the image and choose relevant screen points or regions.

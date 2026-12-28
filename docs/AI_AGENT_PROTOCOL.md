@@ -343,3 +343,20 @@ blender --background project.blend --python blender/scripts/ai_bridge.py -- segm
 The result returns matching face indices, approximate mask coverage per face, projected bounds, material index, existing semantic labels, and the current mesh fingerprint. Use that fingerprint when creating semantic annotations or preparing a later edit. The contour may be concave; coverage is estimated by deterministic point sampling inside each projected face. Increase `--sample-grid` for more precise sampling at additional CPU cost. `--visible-only` adds a camera-to-face-center ray check.
 
 This is the geometry side of segmentation, not an image segmentation model: the caller must supply a contour produced by a vision model or another segmentation tool. Sampling is approximate and can miss thin features or partial occlusion. Visibility is tested at the face center only. The mapper uses base-mesh polygons; topology-changing modifiers can make evaluated render geometry differ. Always inspect the current mesh and verify the returned fingerprint before annotating or editing.
+
+## Segmentation-grounded visual edit planning
+
+The `plan-segment-edit` bridge command converts a fresh `segment-map` result into a normal AI task envelope without executing it. The planner accepts only two edit families: assigning a material to the selected faces, or the `inset_faces` / `extrude_faces` topology actions. It filters faces by minimum mask coverage, rejects truncated mappings by default, deduplicates and sorts face indices, and carries the mapping's mesh fingerprint into the generated operation.
+
+Example workflow:
+
+```bash
+blender --background project.blend --python blender/scripts/ai_bridge.py -- segment-map --object "Aircraft Fuselage" --mask-polygon-json '[[0.12,0.28],[0.44,0.24],[0.53,0.48],[0.18,0.56]]' --output-file /tmp/fuselage-mask.json
+blender --background project.blend --python blender/scripts/ai_bridge.py -- plan-segment-edit --mapping-file /tmp/fuselage-mask.json --min-coverage 0.35 --edit-spec-json '{"op":"assign_material_faces","name":"Selected Panel","color":[0.08,0.16,0.24,1.0],"metallic":0.55,"roughness":0.3}' --output-file /tmp/visual-edit-task.json
+```
+
+The output is a task envelope with `role: "planner"` and a handoff to `builder`. It includes the target object, selected face indices, the mesh fingerprint, and a review checklist. The caller can pass the embedded `task` object to the existing task runner after inspecting the current scene. No scene mutation occurs during planning.
+
+Face material assignment now accepts `expected_mesh_fingerprint` and checks it before creating a material or changing face slots. This gives both material edits and BMesh topology edits a stale-snapshot guard. If the mesh changed after segmentation, execution is rejected and the agent must inspect and map again.
+
+This is a deterministic adapter, not an image segmentation model or an autonomous agent. A vision-capable caller still supplies the contour and chooses the intended operation and parameters. The generated task is not executed automatically; the builder must review it. Atomic execution is optional and requires an already-saved `.blend` project.

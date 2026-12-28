@@ -22,6 +22,7 @@ from node_graph_introspection import build_node_graph_report
 from mesh_geometry_inspection import build_mesh_geometry_report
 from mesh_semantic_analysis import build_mesh_analysis_report
 from mesh_semantic_selection import select_mesh_elements
+from mesh_semantic_labels import annotate_mesh_faces, list_mesh_parts
 from ai_task_runner import run_ai_task
 from project_memory import build_project_memory_report, build_agent_context
 from project_versions import create_version, list_versions, compare_versions, restore_version
@@ -48,7 +49,7 @@ def execute_task_file(task_file):
 def _arguments():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(description="JSON bridge for AI agents operating Blender")
-    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "mesh-analysis", "mesh-select", "memory", "context", "version-create", "version-list", "version-diff", "version-restore"))
+    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "mesh-analysis", "mesh-select", "semantic-label", "semantic-parts", "memory", "context", "version-create", "version-list", "version-diff", "version-restore"))
     parser.add_argument("--task-file", default="ai_task.json")
     parser.add_argument("--object", default="", help="Object name or _ai_object_id for geometry inspection")
     parser.add_argument("--max-elements", type=int, default=2000)
@@ -56,6 +57,12 @@ def _arguments():
     parser.add_argument("--element-type", choices=("vertices", "edges", "faces"), default="faces")
     parser.add_argument("--criteria-json", default="{}", help="JSON semantic selector criteria")
     parser.add_argument("--max-results", type=int, default=2000)
+    parser.add_argument("--face-indices-json", default="[]", help="JSON array of face indices for semantic annotation")
+    parser.add_argument("--label", default="", help="Semantic part label")
+    parser.add_argument("--category", default="", help="Optional semantic part category")
+    parser.add_argument("--confidence", type=float, default=1.0, help="AI annotation confidence from 0 to 1")
+    parser.add_argument("--source", default="ai_inference", help="Annotation provenance")
+    parser.add_argument("--expected-mesh-fingerprint", default="", help="Optional stale-snapshot guard")
     parser.add_argument("--vertex-start", type=int, default=0)
     parser.add_argument("--edge-start", type=int, default=0)
     parser.add_argument("--face-start", type=int, default=0)
@@ -120,6 +127,21 @@ def main():
                 args.object, args.element_type, criteria=criteria,
                 max_results=args.max_results,
             )
+        elif args.command == "semantic-label":
+            if not args.object or not args.label:
+                raise ValueError("semantic-label requires --object and --label")
+            indices = json.loads(args.face_indices_json)
+            if not isinstance(indices, list):
+                raise ValueError("--face-indices-json must decode to a JSON array")
+            response = annotate_mesh_faces(
+                args.object, indices, args.label, category=args.category,
+                confidence=args.confidence, source=args.source,
+                expected_mesh_fingerprint=args.expected_mesh_fingerprint or None,
+            )
+        elif args.command == "semantic-parts":
+            if not args.object:
+                raise ValueError("semantic-parts command requires --object")
+            response = list_mesh_parts(args.object)
         else:
             response = execute_task_file(args.task_file)
         response = {"status": "success", "data": response}

@@ -52,7 +52,47 @@ def main():
     assert modifier.node_group is not None
     assert len(modifier.node_group.links) == 2
     assert modifier.node_group.interface.items_tree, "Geometry interface was not created"
-    print("AI NODE GRAPH EDITING PASSED:", {"material": result, "geometry_nodes": gn_result})
+    extended = apply_node_graph_operations({
+        "owner_kind": "GEOMETRY_NODES",
+        "owner_name": cube.name + "/" + modifier.name,
+        "operations": [
+            {"action": "add_interface_socket", "name": "Strength",
+             "in_out": "INPUT", "socket_type": "NodeSocketFloat", "default_value": 0.75},
+            {"action": "set_node_property", "node_name": "AI Transform",
+             "property": "label", "value": "AI Controlled Transform"},
+            {"action": "set_node_property", "node_name": "AI Transform",
+             "property": "width", "value": 220},
+            {"action": "remove_link", "from_node": "AI Transform", "from_socket": "Geometry",
+             "to_node": "Group Output", "to_socket": "Geometry"},
+            {"action": "link", "from_node": "AI Transform", "from_socket": "Geometry",
+             "to_node": "Group Output", "to_socket": "Geometry"},
+        ],
+    })
+    assert extended["operation_count"] == 5, extended
+    graph = next(item for item in build_node_graph_report()["graphs"]
+                 if item["owner_kind"] == "GEOMETRY_NODES")
+    assert any(item["name"] == "Strength" and item["in_out"] == "INPUT"
+               for item in graph["interface"]), graph
+    assert any(item["label"] == "AI Controlled Transform" for item in graph["nodes"]), graph
+    try:
+        apply_node_graph_operations({
+            "owner_kind": "GEOMETRY_NODES", "owner_name": cube.name + "/" + modifier.name,
+            "operations": [{"action": "remove_node", "node_name": "AI Transform"}],
+        })
+    except ValueError as exc:
+        assert "approval" in str(exc).lower(), str(exc)
+    else:
+        raise AssertionError("Destructive node removal was not approval-gated")
+    removed = apply_node_graph_operations({
+        "owner_kind": "GEOMETRY_NODES", "owner_name": cube.name + "/" + modifier.name,
+        "approved_effects": ["destructive"],
+        "operations": [{"action": "remove_node", "node_name": "AI Transform"}],
+    })
+    assert removed["operation_count"] == 1
+    print("AI NODE GRAPH EDITING PASSED:", {
+        "material": result, "geometry_nodes": gn_result,
+        "extended": extended, "approved_removal": removed
+    })
 
 
 if __name__ == "__main__":

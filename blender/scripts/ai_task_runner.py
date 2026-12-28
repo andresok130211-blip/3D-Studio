@@ -293,9 +293,9 @@ def run_ai_task(task):
         },
     }
     json.dumps(result, allow_nan=False)
-    bpy.context.scene["ai_task_result_json"] = json.dumps(result, ensure_ascii=False, allow_nan=False)
     bpy.context.scene["ai_agent_handoff_json"] = json.dumps(result["handoff_packet"], ensure_ascii=False, allow_nan=False)
     result["project_history_event"] = record_verified_task(result, scene=bpy.context.scene, scene_report=after)
+    bpy.context.scene["ai_task_result_json"] = json.dumps(result, ensure_ascii=False, allow_nan=False)
     return result
 
 

@@ -7,6 +7,7 @@ import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ai_task_runner import run_ai_task
+from project_memory import build_project_memory_report, build_agent_context
 
 
 def main():
@@ -169,6 +170,28 @@ def main():
     assert packet["changeset"]["operation_count"] == 0
     stored_packet = json.loads(bpy.context.scene["ai_agent_handoff_json"])
     assert stored_packet["summary"] == packet["summary"]
+
+    # Project memory is embedded in the .blend and survives closing/reopening.
+    memory = build_project_memory_report(limit=10)
+    project_id = memory["project"]["project_id"]
+    assert project_id and memory["history_count"] >= 5, memory
+    assert memory["history"][0]["task_id"] == "ci-agent-handoff", memory["history"][0]
+    assert memory["project"]["last_task_id"] == "ci-agent-handoff"
+    assert all(item["status"] == "verified" for item in memory["history"])
+    context = build_agent_context(limit=3)
+    assert context["project"]["project_id"] == project_id
+    assert len(context["recent_history"]) == 3
+    assert context["recent_history"][0]["task_id"] == "ci-agent-handoff"
+    memory_file = tempfile.NamedTemporaryFile(prefix="cloud3d-memory-test-", suffix=".blend", delete=False)
+    memory_project_path = memory_file.name
+    memory_file.close()
+    bpy.ops.wm.save_as_mainfile(filepath=memory_project_path, check_existing=False, compress=False)
+    bpy.ops.wm.open_mainfile(filepath=memory_project_path)
+    restored_memory = build_project_memory_report(limit=10)
+    assert restored_memory["project"]["project_id"] == project_id
+    assert restored_memory["history_count"] == memory["history_count"]
+    assert restored_memory["history"][0]["task_id"] == "ci-agent-handoff"
+    os.remove(memory_project_path)
 
     print("AI TASK RUNNER VALIDATION PASSED:", result["task_id"], node_result["task_id"], "atomic rollback")
 

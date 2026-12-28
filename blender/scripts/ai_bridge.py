@@ -25,6 +25,7 @@ from mesh_semantic_selection import select_mesh_elements
 from mesh_semantic_labels import annotate_mesh_faces, list_mesh_parts
 from visual_mesh_projection import project_mesh_faces
 from mesh_visual_mapping import raycast_screen_points, project_mesh_face_centers
+from mesh_segmentation_mapping import map_segmentation_polygon
 from ai_task_runner import run_ai_task
 from project_memory import build_project_memory_report, build_agent_context
 from project_versions import create_version, list_versions, compare_versions, restore_version
@@ -51,7 +52,7 @@ def execute_task_file(task_file):
 def _arguments():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(description="JSON bridge for AI agents operating Blender")
-    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "mesh-analysis", "mesh-select", "semantic-label", "semantic-parts", "visual-raycast", "visual-project", "mesh-project", "memory", "context", "version-create", "version-list", "version-diff", "version-restore"))
+    parser.add_argument("command", choices=("inspect", "catalog", "run", "geometry", "mesh-analysis", "mesh-select", "semantic-label", "semantic-parts", "visual-raycast", "visual-project", "mesh-project", "segment-map", "memory", "context", "version-create", "version-list", "version-diff", "version-restore"))
     parser.add_argument("--task-file", default="ai_task.json")
     parser.add_argument("--object", default="", help="Object name or _ai_object_id for geometry inspection")
     parser.add_argument("--max-elements", type=int, default=2000)
@@ -68,6 +69,10 @@ def _arguments():
     parser.add_argument("--max-faces", type=int, default=5000, help="Maximum projected mesh faces")
     parser.add_argument("--no-projected-vertices", action="store_true", help="Omit per-face projected vertex coordinates")
     parser.add_argument("--screen-points-json", default="[]", help="JSON array of normalized image points")
+    parser.add_argument("--mask-polygon-json", default="[]", help="JSON array of normalized [x,y] segmentation contour points")
+    parser.add_argument("--min-overlap", type=float, default=0.25, help="Minimum sampled face coverage by segmentation mask")
+    parser.add_argument("--sample-grid", type=int, default=12, help="Per-face sampling grid from 2 to 32")
+    parser.add_argument("--visible-only", action="store_true", help="Keep faces whose centers pass camera ray visibility checks")
     parser.add_argument("--max-distance", type=float, default=100000.0, help="Maximum ray distance")
     parser.add_argument("--vertex-start", type=int, default=0)
     parser.add_argument("--edge-start", type=int, default=0)
@@ -155,6 +160,17 @@ def main():
                 args.object, camera_reference=args.camera or None,
                 max_faces=args.max_faces,
                 include_vertices=not args.no_projected_vertices,
+            )
+        elif args.command == "segment-map":
+            if not args.object:
+                raise ValueError("segment-map command requires --object")
+            contour = json.loads(args.mask_polygon_json)
+            if not isinstance(contour, list):
+                raise ValueError("--mask-polygon-json must decode to a JSON array")
+            response = map_segmentation_polygon(
+                args.object, contour, camera_reference=args.camera or None,
+                min_overlap=args.min_overlap, sample_grid=args.sample_grid,
+                max_faces=args.max_faces, visible_only=args.visible_only,
             )
         elif args.command == "visual-raycast":
             points = json.loads(args.screen_points_json)
